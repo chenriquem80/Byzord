@@ -29,6 +29,9 @@ type StockRow = {
   store_name: string;
 };
 
+/** Administrador e gerente veem as duas lojas; os demais, só a loja deles. */
+const seesAllStores = (role?: string) => role === "ADMIN" || role === "GERENTE";
+
 function StockByStoreReport() {
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("all");
@@ -442,7 +445,7 @@ type MinStockRow = StockRow & { lado: string; special_condition: string };
 function BelowMinimumReport() {
   const { user } = useAuth();
   // Funcionário vê só a própria loja; administrador escolhe qualquer loja
-  const lockedStoreId = user && user.role !== "ADMIN" && user.storeId ? user.storeId : null;
+  const lockedStoreId = user && !seesAllStores(user.role) && user.storeId ? user.storeId : null;
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState(lockedStoreId ?? "all");
   const [glassTypeFilter, setGlassTypeFilter] = useState("");
@@ -660,7 +663,7 @@ function MovementByStoreReport() {
   const today = localDateStr();
   const { user } = useAuth();
   // Funcionário vê só a movimentação da própria loja; administrador escolhe qualquer loja
-  const lockedStoreId = user && user.role !== "ADMIN" && user.storeId ? user.storeId : null;
+  const lockedStoreId = user && !seesAllStores(user.role) && user.storeId ? user.storeId : null;
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState(lockedStoreId ?? "all");
   const [dateFrom, setDateFrom] = useState(today);
@@ -866,6 +869,9 @@ type UserActionRow = {
 
 function UserActionReport() {
   const today = localDateStr();
+  const { user } = useAuth();
+  // Funcionário só vê as movimentações da própria loja
+  const lockedStoreName = user && !seesAllStores(user.role) ? user.storeName ?? "" : null;
   const [users, setUsers] = useState<string[]>([]);
   const [selectedUser, setSelectedUser] = useState("all");
   const [dateFrom, setDateFrom] = useState(today);
@@ -879,10 +885,12 @@ function UserActionReport() {
   useEffect(() => {
     if (!supabase) return;
     // Busca usuários da tabela de perfis
-    supabase
+    let profilesQuery = supabase
       .from("profiles")
       .select("name")
-      .neq("name", "")
+      .neq("name", "");
+    if (lockedStoreName !== null && user?.storeId) profilesQuery = profilesQuery.eq("store_id", user.storeId);
+    profilesQuery
       .then(({ data, error }) => {
         if (!error && data) {
           const unique = [...new Set((data as any[]).map((r) => r.name).filter(Boolean))] as string[];
@@ -913,6 +921,7 @@ function UserActionReport() {
       .order("created_at", { ascending: false });
     if (selectedUser !== "all") q = q.eq("user_name", selectedUser);
     if (typeFilter !== "all") q = q.eq("type", typeFilter);
+    if (lockedStoreName !== null) q = q.eq("store_name", lockedStoreName);
     const [{ data, error }, cancelled] = await Promise.all([q, fetchCancelledExitIds(start)]);
     const errorMessage = error?.message ?? cancelled.error;
     if (errorMessage) { console.error(errorMessage); setQueryError(`Erro ao consultar: ${errorMessage}`); }
