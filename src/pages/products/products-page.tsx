@@ -215,7 +215,14 @@ export function ProductsPage() {
         const dbTypes = pData.map((r: any) => r.glass_type).filter(Boolean).map((v: string) => v.toUpperCase());
         const dbFeatures = pData.map((r: any) => r.feature).filter(Boolean).map((v: string) => v.toUpperCase());
         setGlassTypes([...new Set([...DEFAULT_GLASS_TYPES, ...dbTypes])]);
-        setFeatures([...new Set([...DEFAULT_FEATURES, ...dbFeatures])]);
+        // Junta variações só de acento ("TERMICO" e "TÉRMICO"), ficando a forma acentuada
+        const byFold = new Map<string, string>();
+        for (const f of [...DEFAULT_FEATURES, ...dbFeatures]) {
+          const k = f.normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+          const cur = byFold.get(k);
+          if (!cur || (cur === k && f !== k)) byFold.set(k, f);
+        }
+        setFeatures([...byFold.values()]);
       }
       if (mfData) {
         const dbMfrs = mfData.map((r: any) => r.manufacturer).filter(Boolean).map((v: string) => v.toUpperCase());

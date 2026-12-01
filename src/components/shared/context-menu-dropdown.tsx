@@ -109,7 +109,10 @@ export function ContextMenuDropdown({
 
   function handleAdd() {
     const trimmed = newItem.trim();
-    if (!trimmed || options.includes(trimmed)) return;
+    if (!trimmed) return;
+    // Já existe igual (mesmo que só mude acento/maiúscula): usa o cadastrado
+    const same = options.find((o) => fold(o) === fold(trimmed));
+    if (same) { onChange(same); setNewItem(""); setShowAdd(false); return; }
     onOptionsChange([...options, trimmed]);
     onChange(trimmed);
     setNewItem("");
