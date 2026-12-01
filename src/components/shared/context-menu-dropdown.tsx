@@ -12,24 +12,35 @@ type Props = {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** Campo de texto que filtra as opções enquanto digita */
+  searchable?: boolean;
 };
+
+/** Compara sem acento e sem diferenciar maiúsculas ("degrade" acha "DEGRADÊ") */
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleUpperCase("pt-BR").trim();
 
 export function ContextMenuDropdown({
   value, options, onChange, onOptionsChange,
-  placeholder = "Selecione", disabled, className,
+  placeholder = "Selecione", disabled, className, searchable,
 }: Props) {
+  // Texto digitado na busca (null = mostrando o valor escolhido)
+  const [typed, setTyped] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const visibleOptions = searchable && typed ? options.filter((o) => fold(o).includes(fold(typed))) : options;
   const [open, setOpen] = useState(false);
   const [dropPos, setDropPos] = useState({ top: 0, left: 0, width: 0 });
   const [showAdd, setShowAdd] = useState(false);
   const [newItem, setNewItem] = useState("");
   const [ctxMenu, setCtxMenu] = useState<{ visible: boolean; item: string; x: number; y: number }>({ visible: false, item: "", x: 0, y: 0 });
   const [editDialog, setEditDialog] = useState<{ open: boolean; original: string; value: string }>({ open: false, original: "", value: "" });
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const btnRef = useRef<HTMLElement>(null);
   const addRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function onClickOutside(_e: MouseEvent) {
       setOpen(false);
+      setTyped(null);
       setCtxMenu((m) => ({ ...m, visible: false }));
     }
     if (open || ctxMenu.visible) {
@@ -61,6 +72,41 @@ export function ContextMenuDropdown({
     setOpen((v) => !v);
   }
 
+  function openSearch() {
+    if (disabled) return;
+    if (btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      setDropPos({ top: rect.bottom, left: rect.left, width: rect.width });
+    }
+    setOpen(true);
+  }
+
+  function choose(item: string) {
+    onChange(item);
+    setTyped(null);
+    setOpen(false);
+  }
+
+  function handleSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown") { e.preventDefault(); openSearch(); setHighlight((h) => Math.min(h + 1, visibleOptions.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && visibleOptions[highlight]) { choose(visibleOptions[highlight]); inputRef.current?.blur(); }
+    } else if (e.key === "Escape") { setTyped(null); setOpen(false); }
+  }
+
+  // Saiu do campo: aceita o texto só se for exatamente uma opção existente
+  function handleSearchBlur() {
+    if (typed !== null) {
+      const exact = options.find((o) => fold(o) === fold(typed));
+      if (exact) onChange(exact);
+      else if (!typed.trim()) onChange("");
+    }
+    setTyped(null);
+    setOpen(false);
+  }
+
   function handleAdd() {
     const trimmed = newItem.trim();
     if (!trimmed || options.includes(trimmed)) return;
@@ -89,8 +135,27 @@ export function ContextMenuDropdown({
       <div className={`space-y-2 ${className ?? ""}`}>
         <div className="flex gap-2">
           <div className="relative flex-1">
+            {searchable ? (
+              <div className="relative">
+                <input
+                  ref={(el) => { (inputRef as any).current = el; (btnRef as any).current = el; }}
+                  type="text"
+                  disabled={disabled}
+                  value={typed ?? value}
+                  placeholder={placeholder}
+                  onFocus={(e) => { e.target.select(); setHighlight(0); openSearch(); }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={openSearch}
+                  onChange={(e) => { setTyped(e.target.value); setHighlight(0); openSearch(); }}
+                  onKeyDown={handleSearchKey}
+                  onBlur={handleSearchBlur}
+                  className="flex h-11 w-full rounded-xl border border-border bg-white py-2 pl-4 pr-9 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-primary focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-slate-50 disabled:text-slate-400"
+                />
+                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              </div>
+            ) : (
             <button
-              ref={btnRef}
+              ref={btnRef as any}
               type="button"
               disabled={disabled}
               onClick={handleOpen}
@@ -99,6 +164,7 @@ export function ContextMenuDropdown({
               <span className={value ? "text-slate-900" : "text-slate-400"}>{value || placeholder}</span>
               <ChevronDown className="size-4 shrink-0 text-slate-400" />
             </button>
+            )}
           </div>
 
           {!disabled && (
@@ -138,19 +204,25 @@ export function ContextMenuDropdown({
         <div
           className="fixed z-[9999] max-h-60 overflow-auto rounded-xl border border-border bg-white shadow-lg"
           style={{ top: dropPos.top + 4, left: dropPos.left, width: dropPos.width }}
-          onMouseDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => { e.stopPropagation(); if (searchable) e.preventDefault(); }}
         >
-          <button type="button" className="w-full px-4 py-2 text-left text-sm text-slate-400 hover:bg-slate-50"
-            onClick={() => { onChange(""); setOpen(false); }}>
-            {placeholder}
-          </button>
-          {options.map((item) => (
+          {!typed && (
+            <button type="button" className="w-full px-4 py-2 text-left text-sm text-slate-400 hover:bg-slate-50"
+              onClick={() => choose("")}>
+              {placeholder}
+            </button>
+          )}
+          {visibleOptions.length === 0 && (
+            <p className="px-4 py-2 text-sm text-slate-400">Nada encontrado. Use o + para adicionar.</p>
+          )}
+          {visibleOptions.map((item, i) => (
             <button
               key={item}
               type="button"
               onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ visible: true, item, x: e.clientX, y: e.clientY }); setOpen(false); }}
-              onClick={() => { onChange(item); setOpen(false); }}
-              className={`w-full px-4 py-2 text-left text-sm hover:bg-slate-50 ${value === item ? "bg-primary/5 font-semibold text-primary" : "text-slate-900"}`}
+              onClick={() => choose(item)}
+              onMouseEnter={() => searchable && setHighlight(i)}
+              className={`w-full px-4 py-2 text-left text-sm hover:bg-slate-50 ${value === item ? "bg-primary/5 font-semibold text-primary" : "text-slate-900"} ${searchable && typed && i === highlight ? "bg-slate-100" : ""}`}
             >
               {item}
             </button>

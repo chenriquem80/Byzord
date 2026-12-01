@@ -1129,6 +1129,7 @@ export function ProductsPage() {
           </FormField>
           <FormField label="Característica" error={form.formState.errors.feature?.message}>
             <ContextMenuDropdown
+              searchable
               value={form.watch("feature")}
               options={features}
               onChange={(v) => form.setValue("feature", v as any)}
@@ -1144,6 +1145,7 @@ export function ProductsPage() {
               />
             ) : (
               <ContextMenuDropdown
+                searchable
                 value={form.watch("manufacturer")}
                 options={manufacturers}
                 onChange={(v) => form.setValue("manufacturer", v)}
