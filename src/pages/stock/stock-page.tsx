@@ -411,9 +411,6 @@ export function StockPage() {
   // Mostra dados do banco se disponíveis; caso contrário, usa mock
   const products = dbProducts ?? mockProducts;
 
-  // Itens zerados nas duas lojas ficam fora da busca, a menos que o usuário peça
-  const [showEmpty, setShowEmpty] = useState(false);
-
   const rows = useMemo<StockRow[]>(() => {
     const seen = new Set<string>();
     return products
@@ -482,9 +479,10 @@ export function StockPage() {
         const key = `${row.product.id}-${row.manufacturer}-${row.cost}-${row.lado ?? ""}`;
         if (seen.has(key)) return false;
         seen.add(key);
-        return showEmpty || row.totalQuantity + row.store1Special + row.store2Special > 0;
+        // Itens zerados também aparecem: o cadastro existe mesmo sem estoque
+        return true;
       });
-  }, [glassType, query, products, stores, showEmpty]);
+  }, [glassType, query, products, stores]);
 
   const sortedRows = useMemo(() => {
     const cmp = (a?: string | null, b?: string | null) => (a ?? "").localeCompare(b ?? "", "pt-BR", { numeric: true });
@@ -756,10 +754,6 @@ export function StockPage() {
         description="Itens iguais de fabricantes diferentes aparecem juntos: clique no item para ver cada fabricante e loja."
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500">
-              <input type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} className="size-3.5 accent-primary" />
-              Mostrar sem estoque
-            </label>
             <div className="flex gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
               <button
                 type="button"
@@ -789,7 +783,7 @@ export function StockPage() {
         ) : !glassType ? (
           <p className="py-8 text-center text-sm text-slate-500">Selecione o tipo do item para ver o estoque.</p>
         ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-500">{showEmpty ? "Nenhum produto encontrado." : "Nenhum produto com estoque encontrado."}</p>
+          <p className="py-8 text-center text-sm text-slate-500">Nenhum produto encontrado.</p>
         ) : (
           <>
             {/* Lista compacta — apenas mobile */}
