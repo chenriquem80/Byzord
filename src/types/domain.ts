@@ -10,7 +10,7 @@ export type GlassType =
   | "TETO SOLAR";
 export type ProductFeature =
   | "VERDE"
-  | "VERDE SENSOR"
+  | "VERDE C/ SENSOR"
   | "DEGRADÊ"
   | "DEGRADÊ SENSOR"
   | "INCOLOR"
