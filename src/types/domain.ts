@@ -12,7 +12,7 @@ export type ProductFeature =
   | "VERDE"
   | "VERDE C/ SENSOR"
   | "DEGRADÊ"
-  | "DEGRADÊ SENSOR"
+  | "DEGRADÊ C/ SENSOR"
   | "INCOLOR"
   | "TÉRMICO";
 export type MovementType = "Entrada" | "Saída" | "Ajuste" | "Perda" | "Devolução";

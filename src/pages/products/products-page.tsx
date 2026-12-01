@@ -146,7 +146,7 @@ export function ProductsPage() {
   const [pendingLabelData, setPendingLabelData] = useState<LabelData | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState<string>("");
   const DEFAULT_GLASS_TYPES = ["PARABRISA", "VIGIA", "PORTA DIANTEIRA", "PORTA TRASEIRA", "LATERAL FIXA", "QUEBRA-VENTO", "TETO SOLAR"];
-  const DEFAULT_FEATURES = ["VERDE", "VERDE C/ SENSOR", "DEGRADÊ", "DEGRADÊ SENSOR", "INCOLOR", "TÉRMICO"];
+  const DEFAULT_FEATURES = ["VERDE", "VERDE C/ SENSOR", "DEGRADÊ", "DEGRADÊ C/ SENSOR", "INCOLOR", "TÉRMICO"];
   const DEFAULT_MANUFACTURERS = ["AGC", "PILKINGTON", "SAINT-GOBAIN", "FANAVID", "XYG", "OUTRO"];
 
   const [glassTypes, setGlassTypes] = useState(DEFAULT_GLASS_TYPES);
