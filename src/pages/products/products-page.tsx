@@ -280,10 +280,13 @@ export function ProductsPage() {
     const terms = fold(watchName ?? "").split(/\s+/).filter(Boolean);
     if (isEditing || terms.join("").length < 2) return [];
     const exact = normText(watchName);
-    return existingItems
-      .filter((it) => normText(it.name) !== exact && terms.every((t) => fold(it.name).includes(t)))
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
-      .slice(0, 30);
+    // Só os nomes, sem repetir
+    const names = new Map<string, string>();
+    for (const it of existingItems) {
+      const k = normText(it.name);
+      if (k !== exact && !names.has(k) && terms.every((t) => fold(it.name).includes(t))) names.set(k, it.name.trim());
+    }
+    return [...names.values()].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30);
   }, [isEditing, watchName, existingItems]);
   const watchLado = [watchA && "A", watchD && "D", watchE && "E"].filter(Boolean).join("/");
   const duplicateItem = sameNameItems.find((it) =>
@@ -1133,18 +1136,13 @@ export function ProductsPage() {
               <p className="font-semibold text-slate-700">
                 Cadastros parecidos{similarItems.length === 30 ? " (primeiros 30 — continue digitando para filtrar)" : ""}:
               </p>
-              <ul className="mt-2 max-h-64 space-y-1 overflow-auto">
-                {similarItems.flatMap((it) => it.lados.map((lado) => ({ it, lado }))).map(({ it, lado }) => (
-                  <li key={`${it.mfId}-${lado}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700">
-                    <span>
-                      <span className="font-semibold text-slate-900">{it.name}</span>
-                      {" · "}{[it.glassType, it.feature, it.manufacturer, lado && `lado ${lado}`].filter(Boolean).join(" · ")}
-                    </span>
-                    <button type="button" onClick={() => form.setValue("name", it.name, { shouldDirty: true })} className="text-xs font-semibold text-slate-500 underline-offset-2 hover:text-primary hover:underline">
-                      Usar este nome
-                    </button>
-                    <button type="button" onClick={() => openExisting(it, lado)} className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
-                      Abrir cadastro
+              <p className="mt-0.5 text-xs text-slate-500">Clique em um nome para usar. Se nenhum servir, continue o cadastro como item novo.</p>
+              <ul className="mt-2 max-h-64 space-y-0.5 overflow-auto">
+                {similarItems.map((name) => (
+                  <li key={name}>
+                    <button type="button" onClick={() => form.setValue("name", name, { shouldDirty: true })}
+                      className="w-full rounded-lg px-2 py-1 text-left font-semibold text-slate-900 hover:bg-white hover:text-primary">
+                      {name}
                     </button>
                   </li>
                 ))}
