@@ -47,7 +47,6 @@ export function EntryPage() {
   const [stores, setStores] = useState(mockStores);
   const [codeQuery, setCodeQuery] = useState("");
   const [glassTypeFilter, setGlassTypeFilter] = useState("");
-  const ALL_GLASS_TYPES = "__all__";
   const [entryItems, setEntryItems] = useState<EntryItem[]>([]);
   const [suppliersList, setSuppliersList] = useState<string[]>(suppliers.map((s) => s.name));
   const [showAddSupplier, setShowAddSupplier] = useState(false);
@@ -273,7 +272,7 @@ export function EntryPage() {
     const seen = new Set<string>();
     return products
       .filter((item) => {
-        const matchesType = glassTypeFilter && glassTypeFilter !== ALL_GLASS_TYPES ? item.glassType === glassTypeFilter : true;
+        const matchesType = glassTypeFilter ? item.glassType === glassTypeFilter : true;
         if (!matchesType) return false;
         if (terms.length === 0) return true;
         const compat = item.compatibilities.map((c) => `${c.automaker} ${c.model} ${c.generation} ${c.version}`).join(" ");
@@ -634,7 +633,6 @@ export function EntryPage() {
               <div className="grid items-end gap-4 md:grid-cols-[16rem_1fr_auto]">
                 <FormField label="1. Tipo do item">
                   <Select value={glassTypeFilter} onChange={(e) => setGlassTypeFilter(e.target.value)} placeholder="Selecione o tipo do item">
-                    <option value={ALL_GLASS_TYPES}>Todos os itens</option>
                     {[...new Set(products.map((p) => p.glassType).filter(Boolean))].map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
