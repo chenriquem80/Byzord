@@ -73,7 +73,7 @@ export const PRINT_CSS = `
   .info .bold { font-weight: 700; }
   .info .sub { font-size: 8pt; color: #475569; }
   .info .loc { font-size: 8pt; font-weight: 700; color: #0f172a; }
-  .coded-row { font-size: 8pt; font-family: monospace; color: #64748b; flex-shrink: 0; text-align: center; }
+  .coded-row { font-size: 8pt; font-family: monospace; font-weight: 700; color: #0f172a; flex-shrink: 0; text-align: center; }
   .variant-row { display: flex; gap: 0.12cm; justify-content: center; }
   .variant-tag { font-size: 11pt; font-weight: 700; line-height: 1; border: 1px solid #0f172a; border-radius: 3px; padding: 0.05cm 0.12cm; }
   .qr-box { display: flex; border: 1px solid #94a3b8; border-radius: 3px; padding: 0.07cm; }
@@ -258,7 +258,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
             )}
           </div>
           {label.purchaseSummary && (
-            <div className="shrink-0 font-mono text-[8px] text-slate-500 text-center">
+            <div className="shrink-0 font-mono text-[8px] font-bold text-slate-900 text-center">
               {n1}\00\{up(label.purchaseSummary)}\00\{n2}
             </div>
           )}
