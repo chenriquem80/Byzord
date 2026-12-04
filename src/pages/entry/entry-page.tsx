@@ -47,6 +47,7 @@ export function EntryPage() {
   const [stores, setStores] = useState(mockStores);
   const [codeQuery, setCodeQuery] = useState("");
   const [glassTypeFilter, setGlassTypeFilter] = useState("");
+  const ALL_GLASS_TYPES = "__all__";
   const [entryItems, setEntryItems] = useState<EntryItem[]>([]);
   const [suppliersList, setSuppliersList] = useState<string[]>(suppliers.map((s) => s.name));
   const [showAddSupplier, setShowAddSupplier] = useState(false);
@@ -272,7 +273,7 @@ export function EntryPage() {
     const seen = new Set<string>();
     return products
       .filter((item) => {
-        const matchesType = glassTypeFilter ? item.glassType === glassTypeFilter : true;
+        const matchesType = glassTypeFilter && glassTypeFilter !== ALL_GLASS_TYPES ? item.glassType === glassTypeFilter : true;
         if (!matchesType) return false;
         if (terms.length === 0) return true;
         const compat = item.compatibilities.map((c) => `${c.automaker} ${c.model} ${c.generation} ${c.version}`).join(" ");
@@ -629,17 +630,25 @@ export function EntryPage() {
                   </button>
                 </div>
               )}
-              <div className="grid gap-4 md:grid-cols-[1fr_auto_auto]">
-                <Input
-                  value={codeQuery}
-                  onChange={(e) => setCodeQuery(e.target.value)}
-                  placeholder="Digite o nome do produto (ex: Parabrisa Gol)"
-                />
-                <Select value={glassTypeFilter} onChange={(e) => setGlassTypeFilter(e.target.value)} placeholder="Todos os itens">
-                  {[...new Set(products.map((p) => p.glassType).filter(Boolean))].map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </Select>
+              {/* Igual ao estoque: primeiro o tipo do item, depois o nome */}
+              <div className="grid items-end gap-4 md:grid-cols-[16rem_1fr_auto]">
+                <FormField label="1. Tipo do item">
+                  <Select value={glassTypeFilter} onChange={(e) => setGlassTypeFilter(e.target.value)} placeholder="Selecione o tipo do item">
+                    <option value={ALL_GLASS_TYPES}>Todos os itens</option>
+                    {[...new Set(products.map((p) => p.glassType).filter(Boolean))].map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField label="2. Produto">
+                  <Input
+                    value={codeQuery}
+                    onChange={(e) => setCodeQuery(e.target.value)}
+                    disabled={!glassTypeFilter}
+                    placeholder={glassTypeFilter ? "Digite o nome do produto (ex: Parabrisa Gol)" : "Selecione primeiro o tipo do item"}
+                    className="disabled:cursor-not-allowed disabled:bg-slate-50"
+                  />
+                </FormField>
                 <Button variant="outline" onClick={() => navigate("/app/produtos")}>
                   <Plus className="size-4" />
                   Novo Item
