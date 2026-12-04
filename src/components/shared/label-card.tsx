@@ -1,8 +1,44 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Barcode from "react-barcode";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/lib/database";
+
+const STORES = [{ id: "store-1", code: "TAU" }, { id: "store-2", code: "PIN" }];
+
+/** Localização do item em cada loja (mesmo produto, fabricante, lado e condição) */
+function useStoreLocations(label: LabelData) {
+  const [locs, setLocs] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (!supabase || !label.productCode) return;
+      const { data: prods } = await supabase.from("products").select("id, lado").eq("barcode", label.productCode);
+      if (!prods?.length) return;
+      let mfQ = supabase.from("product_manufacturers").select("id, product_id, manufacturer").in("product_id", prods.map((p: any) => p.id));
+      if (label.manufacturer) mfQ = mfQ.eq("manufacturer", label.manufacturer);
+      const { data: mfs } = await mfQ;
+      if (!mfs?.length) return;
+      const { data: inv } = await supabase.from("product_store_inventory")
+        .select("store_id, location, lado, special_condition, manufacturer_id").in("manufacturer_id", mfs.map((m: any) => m.id));
+      const prodLado = new Map(mfs.map((m: any) => [m.id, prods.find((p: any) => p.id === m.product_id)?.lado ?? null]));
+      const all = inv ?? [];
+      const exact = all.filter((r: any) =>
+        (r.lado ?? prodLado.get(r.manufacturer_id) ?? null) === (label.lado ?? null) &&
+        (r.special_condition ?? null) === (label.specialCondition ?? null));
+      const rows = exact.length ? exact : all;
+      const out: Record<string, string> = {};
+      for (const st of STORES) {
+        const hit = rows.find((r: any) => r.store_id === st.id && (r.location ?? "").trim());
+        out[st.code] = (hit?.location ?? "").trim();
+      }
+      if (alive) setLocs(out);
+    })();
+    return () => { alive = false; };
+  }, [label.productCode, label.manufacturer, label.lado, label.specialCondition]);
+  return locs;
+}
 
 const LOGO_URL = `${window.location.origin}/logo.png`;
 
@@ -36,6 +72,7 @@ export const PRINT_CSS = `
   .info .name { font-size: 13pt; font-weight: 700; line-height: 1.15; }
   .info .bold { font-weight: 700; }
   .info .sub { font-size: 8pt; color: #475569; }
+  .info .loc { font-size: 8pt; font-weight: 700; color: #0f172a; }
   .coded-row { font-size: 8pt; font-family: monospace; color: #64748b; flex-shrink: 0; text-align: center; }
   .variant-row { display: flex; gap: 0.12cm; justify-content: center; }
   .variant-tag { font-size: 11pt; font-weight: 700; line-height: 1; border: 1px solid #0f172a; border-radius: 3px; padding: 0.05cm 0.12cm; }
@@ -103,6 +140,11 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
   const bcWrapRef = useRef<HTMLDivElement>(null);
 
   const codeValue = label.productCode;
+  const storeLocs = useStoreLocations(label);
+  // Localização das duas lojas, abaixo do fornecedor
+  const locationLine = storeLocs
+    ? STORES.map((st) => `${st.code}: ${up(storeLocs[st.code]) || "-"}`).join("   ")
+    : (label.location ? up(label.location) : "");
   const n1 = noiseDigits(codeValue, 7, 1);
   const n2 = noiseDigits(codeValue, 8, 2);
   // Condição especial (B, R, BR) e lado (A, D, E) — só as letras, entre o logo e o QR
@@ -121,7 +163,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
     const variantHtml = variantTags.length > 0
       ? `<div class="variant-row">${variantTags.map((t) => `<span class="variant-tag">${t}</span>`).join("")}</div>`
       : "";
-    const supplierLine = [up(label.supplier), up(label.location)].filter(Boolean).join(" / ");
+    const supplierLine = up(label.supplier);
 
     const html = `<!DOCTYPE html>
 <html>
@@ -141,6 +183,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
       <p class="name">${up(label.vehicleLabel)}${yearRange}</p>
       ${featureLine ? `<p class="bold">${featureLine}</p>` : ""}
       ${supplierLine ? `<p class="sub">${supplierLine}</p>` : ""}
+      ${locationLine ? `<p class="loc">${locationLine.replace(/   /g, "&nbsp;&nbsp;&nbsp;")}</p>` : ""}
     </div>
     ${label.purchaseSummary ? `<div class="coded-row">${n1}\\00\\${up(label.purchaseSummary)}\\00\\${n2}</div>` : ""}
     ${codeValue && bcSvg ? `<div class="bc-box">${bcSvg}</div>` : ""}
@@ -207,10 +250,11 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
                   .filter(Boolean).map(up).join(" · ")}
               </p>
             )}
-            {(label.supplier || label.location) && (
-              <p className="text-[8px] text-slate-500">
-                {[up(label.supplier), up(label.location)].filter(Boolean).join(" / ")}
-              </p>
+            {label.supplier && (
+              <p className="text-[8px] text-slate-500">{up(label.supplier)}</p>
+            )}
+            {locationLine && (
+              <p className="whitespace-pre text-[8px] font-bold text-slate-900">{locationLine}</p>
             )}
           </div>
           {label.purchaseSummary && (
