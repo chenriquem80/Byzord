@@ -274,6 +274,17 @@ export function ProductsPage() {
     if (isEditing || normText(watchName).length < 3) return [];
     return existingItems.filter((it) => normText(it.name) === normText(watchName));
   }, [isEditing, watchName, existingItems]);
+  // Enquanto digita o nome: cadastros parecidos (todas as palavras digitadas aparecem no nome)
+  const similarItems = useMemo(() => {
+    const fold = (v: string) => normText(v).normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const terms = fold(watchName ?? "").split(/\s+/).filter(Boolean);
+    if (isEditing || terms.join("").length < 2) return [];
+    const exact = normText(watchName);
+    return existingItems
+      .filter((it) => normText(it.name) !== exact && terms.every((t) => fold(it.name).includes(t)))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+      .slice(0, 30);
+  }, [isEditing, watchName, existingItems]);
   const watchLado = [watchA && "A", watchD && "D", watchE && "E"].filter(Boolean).join("/");
   const duplicateItem = sameNameItems.find((it) =>
     !!watchType && !!watchFeature && !!watchMf
@@ -1113,6 +1124,30 @@ export function ProductsPage() {
                     </li>
                   );
                 })}
+              </ul>
+            </div>
+          )}
+
+          {similarItems.length > 0 && (
+            <div className="md:col-span-2 xl:col-span-4 rounded-xl border border-border bg-slate-50 px-4 py-3 text-sm">
+              <p className="font-semibold text-slate-700">
+                Cadastros parecidos{similarItems.length === 30 ? " (primeiros 30 — continue digitando para filtrar)" : ""}:
+              </p>
+              <ul className="mt-2 max-h-64 space-y-1 overflow-auto">
+                {similarItems.flatMap((it) => it.lados.map((lado) => ({ it, lado }))).map(({ it, lado }) => (
+                  <li key={`${it.mfId}-${lado}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700">
+                    <span>
+                      <span className="font-semibold text-slate-900">{it.name}</span>
+                      {" · "}{[it.glassType, it.feature, it.manufacturer, lado && `lado ${lado}`].filter(Boolean).join(" · ")}
+                    </span>
+                    <button type="button" onClick={() => form.setValue("name", it.name, { shouldDirty: true })} className="text-xs font-semibold text-slate-500 underline-offset-2 hover:text-primary hover:underline">
+                      Usar este nome
+                    </button>
+                    <button type="button" onClick={() => openExisting(it, lado)} className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
+                      Abrir cadastro
+                    </button>
+                  </li>
+                ))}
               </ul>
             </div>
           )}
