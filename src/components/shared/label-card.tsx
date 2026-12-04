@@ -146,7 +146,9 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
     ? STORES.map((st) => `${st.code}: ${up(storeLocs[st.code]) || "-"}`).join("   ")
     : (label.location ? up(label.location) : "");
   const n1 = noiseDigits(codeValue, 7, 1);
-  const n2 = noiseDigits(codeValue, 8, 2);
+  // Últimos 8 dígitos da linha codificada = data da impressão (DDMMAAAA)
+  const now = new Date();
+  const n2 = String(now.getDate()).padStart(2, "0") + String(now.getMonth() + 1).padStart(2, "0") + now.getFullYear();
   // Condição especial (B, R, BR) e lado (A, D, E) — só as letras, entre o logo e o QR
   const variantTags = [label.specialCondition, label.lado].map((v) => up(v).trim()).filter(Boolean);
 
