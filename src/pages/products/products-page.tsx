@@ -153,6 +153,10 @@ export function ProductsPage() {
   const [features, setFeatures] = useState(DEFAULT_FEATURES);
   const [manufacturers, setManufacturers] = useState(DEFAULT_MANUFACTURERS);
   const [suppliersList, setSuppliersList] = useState<string[]>([]);
+  // Marcas já cadastradas, para sugerir enquanto digita
+  const [brandsList, setBrandsList] = useState<string[]>([]);
+  const [brandOpen, setBrandOpen] = useState(false);
+  const [brandHighlight, setBrandHighlight] = useState(0);
   // Itens já cadastrados (produto + fabricante + lados), para barrar cadastro repetido
   const [existingItems, setExistingItems] = useState<ExistingItem[]>([]);
 
@@ -189,7 +193,7 @@ export function ProductsPage() {
     async function fetchOptions() {
       if (!supabase) return;
       const [{ data: pData }, { data: mfData }, { data: storesData }, { data: suppData }, { data: vehiclesData }, { data: invLados }] = await Promise.all([
-        selectAll("products", "id, name, glass_type, feature, lado"),
+        selectAll("products", "id, name, glass_type, feature, lado, brand"),
         selectAll("product_manufacturers", "id, product_id, manufacturer, supplier"),
         supabase.from("stores").select("id, name, code"),
         supabase.from("suppliers").select("name"),
@@ -212,6 +216,7 @@ export function ProductsPage() {
         }));
       }
       if (pData) {
+        setBrandsList([...new Set(pData.map((r: any) => (r.brand ?? "").trim().toLocaleUpperCase("pt-BR")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")) as string[]);
         const dbTypes = pData.map((r: any) => r.glass_type).filter(Boolean).map((v: string) => v.toUpperCase());
         const dbFeatures = pData.map((r: any) => r.feature).filter(Boolean).map((v: string) => v.toUpperCase());
         setGlassTypes([...new Set([...DEFAULT_GLASS_TYPES, ...dbTypes])]);
@@ -1155,7 +1160,43 @@ export function ProductsPage() {
             <Input {...form.register("barcode")} readOnly className="bg-slate-50 text-slate-500" />
           </FormField>
           <FormField label="Marca" error={form.formState.errors.brand?.message}>
-            <Input {...form.register("brand")} />
+            {(() => {
+              const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleUpperCase("pt-BR").trim();
+              const typed = fold(form.watch("brand") ?? "");
+              const matches = typed ? brandsList.filter((b) => fold(b).includes(typed) && fold(b) !== typed) : brandsList;
+              const brandReg = form.register("brand");
+              const pick = (b: string) => { form.setValue("brand", b, { shouldDirty: true }); setBrandOpen(false); };
+              return (
+                <div className="relative">
+                  <Input
+                    {...brandReg}
+                    autoComplete="off"
+                    onFocus={() => { setBrandOpen(true); setBrandHighlight(0); }}
+                    onBlur={(e) => { brandReg.onBlur(e); setTimeout(() => setBrandOpen(false), 150); }}
+                    onChange={(e) => { brandReg.onChange(e); setBrandOpen(true); setBrandHighlight(0); }}
+                    onKeyDown={(e) => {
+                      if (!brandOpen || matches.length === 0) return;
+                      if (e.key === "ArrowDown") { e.preventDefault(); setBrandHighlight((h) => Math.min(h + 1, matches.length - 1)); }
+                      else if (e.key === "ArrowUp") { e.preventDefault(); setBrandHighlight((h) => Math.max(h - 1, 0)); }
+                      else if (e.key === "Enter") { e.preventDefault(); pick(matches[brandHighlight] ?? matches[0]); }
+                      else if (e.key === "Escape") setBrandOpen(false);
+                    }}
+                  />
+                  {brandOpen && matches.length > 0 && (
+                    <div className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-border bg-white shadow-lg">
+                      {matches.map((b, i) => (
+                        <button key={b} type="button"
+                          onMouseDown={(e) => { e.preventDefault(); pick(b); }}
+                          onMouseEnter={() => setBrandHighlight(i)}
+                          className={`w-full px-4 py-2 text-left text-sm text-slate-900 ${i === brandHighlight ? "bg-slate-100" : ""}`}>
+                          {b}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </FormField>
 
           {/* Linha de classificação */}
