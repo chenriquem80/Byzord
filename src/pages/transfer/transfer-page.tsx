@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, Search } from "lucide-react";
+import { ArrowLeftRight, QrCode, Search } from "lucide-react";
+import { parseLabelQr } from "@/components/shared/label-card";
+import { QrScannerDialog } from "@/components/shared/qr-scanner-dialog";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -33,6 +35,8 @@ export function TransferPage() {
   const [saving, setSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const [allProducts, setAllProducts] = useState<Product[]>(mockProducts);
   const [allStores, setAllStores] = useState(mockStores);
@@ -201,6 +205,43 @@ export function TransferPage() {
     setErrorMessage(null);
   }
 
+  // Leitura do QR code da etiqueta: seleciona produto, fabricante e lado/condição
+  function handleScan(raw: string) {
+    setScannerOpen(false);
+    setScanError(null);
+    const clean = raw.replace(/[^ -~]/g, "").trim();
+    const parsed = parseLabelQr(clean);
+    const code = parsed ? parsed.productCode.replace(/[^ -~]/g, "").trim() : clean;
+    const norm = (v?: string | null) => (v ?? "").trim().toLocaleUpperCase("pt-BR");
+    const candidates = allProducts.filter((p) => {
+      const bc = (p.barcode ?? "").replace(/[^ -~]/g, "").trim();
+      if (bc && (bc === code || code.endsWith(bc) || bc.endsWith(code))) return true;
+      return !bc && norm(p.name) === norm(code);
+    });
+    const ladoOf = (p: Product, inv: { lado?: string | null }) => norm(inv.lado ?? p.lado);
+    const found = candidates.find((p) => parsed && p.manufacturers.some((m) =>
+        norm(m.manufacturer) === norm(parsed.manufacturer) && m.inventories.some((i) => ladoOf(p, i) === norm(parsed.lado))))
+      ?? candidates.find((p) => parsed && p.manufacturers.some((m) => norm(m.manufacturer) === norm(parsed.manufacturer)))
+      ?? candidates[0];
+    if (!found) {
+      setScanError(`Produto não encontrado para o código "${code}". Busque pelo nome.`);
+      return;
+    }
+    const mf = (parsed?.manufacturer ? found.manufacturers.find((m) => norm(m.manufacturer) === norm(parsed.manufacturer)) : undefined)
+      ?? found.manufacturers[0];
+    if (!mf) {
+      setScanError(`${found.name} não tem fabricante cadastrado.`);
+      return;
+    }
+    setGlassTypeFilter("");
+    handleSelectProduct(found);
+    setSelectedManufacturerId(mf.id);
+    if (parsed) {
+      const inv = mf.inventories.find((i) => ladoOf(found, i) === norm(parsed.lado) && norm(i.specialCondition) === norm(parsed.specialCondition));
+      setSelectedVariant(inv ? variantKey(inv) : "");
+    }
+  }
+
   async function handleTransfer() {
     setSuccessMessage(null);
     setErrorMessage(null);
@@ -312,6 +353,15 @@ export function TransferPage() {
         description="Busque o produto pela descrição e transfira o estoque entre as lojas."
       >
         <div className="space-y-6">
+          {!readOnly && (
+            <Button type="button" className="w-full md:w-auto" onClick={() => { setScanError(null); setScannerOpen(true); }}>
+              <QrCode className="size-4" />
+              Ler QR code
+            </Button>
+          )}
+          {scanError && (
+            <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">{scanError}</p>
+          )}
           {/* Filtros + Busca */}
           <div className="grid gap-3 md:grid-cols-[auto_1fr]">
             <FormField label="Tipo do produto">
@@ -502,6 +552,7 @@ export function TransferPage() {
           )}
         </div>
       </SectionCard>
+      <QrScannerDialog open={scannerOpen} onClose={() => setScannerOpen(false)} onScan={handleScan} />
     </div>
   );
 }
