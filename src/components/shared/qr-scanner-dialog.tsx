@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import jsQR from "jsqr";
 import { Camera, ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,6 +25,52 @@ const DEFAULT_FORMATS = [
   Html5QrcodeSupportedFormats.CODE_39,
 ];
 
+// iPhone/iPad (inclui iPad que se apresenta como Mac): o Safari não tem leitor nativo de QR,
+// então o leitor padrão fica lento. Lá usamos também o jsQR nos quadros em resolução cheia.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/** Lê QR code de um quadro do vídeo (recorte central, onde fica a mira) */
+function decodeQrFromVideo(video: HTMLVideoElement, canvas: HTMLCanvasElement): string | null {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return null;
+  const side = Math.floor(Math.min(vw, vh) * 0.85);
+  // Reduz para no máximo 800px: o jsQR fica rápido e ainda lê bem
+  const scale = Math.min(1, 800 / side);
+  const out = Math.floor(side * scale);
+  canvas.width = out; canvas.height = out;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, out, out);
+  const img = ctx.getImageData(0, 0, out, out);
+  return jsQR(img.data, out, out, { inversionAttempts: "dontInvert" })?.data ?? null;
+}
+
+/** Lê QR code de uma foto tirada pela câmera */
+async function decodeQrFromFile(file: File): Promise<string | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    // Tenta em alguns tamanhos: fotos do iPhone são enormes
+    for (const max of [1200, 1800, 800]) {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.floor(img.width * scale), h = Math.floor(img.height * scale);
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      const found = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "attemptBoth" })?.data;
+      if (found) return found;
+    }
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Diálogo com a câmera traseira lendo QR code / código de barras. Chama onScan uma vez por leitura. */
 export function QrScannerDialog({
   open,
@@ -34,8 +81,8 @@ export function QrScannerDialog({
   formats = DEFAULT_FORMATS,
   wide = false,
   accept,
-  videoDecoder,
-  photoDecoder,
+  videoDecoder: videoDecoderProp,
+  photoDecoder: photoDecoderProp,
 }: {
   open: boolean;
   onClose: () => void;
@@ -52,6 +99,10 @@ export function QrScannerDialog({
   /** Leitura a partir de uma foto (mostra o botão "Tirar foto do código") */
   photoDecoder?: (file: File) => Promise<string | null>;
 }) {
+  // Leitura de QR comum: usa o jsQR como leitor extra (vídeo e foto) quando não há um próprio
+  const readsQr = formats.includes(Html5QrcodeSupportedFormats.QR_CODE) && !wide;
+  const videoDecoder = videoDecoderProp ?? (readsQr && IS_IOS ? decodeQrFromVideo : undefined);
+  const photoDecoder = photoDecoderProp ?? (readsQr ? decodeQrFromFile : undefined);
   const [error, setError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -92,7 +143,8 @@ export function QrScannerDialog({
           { facingMode: "environment" },
           {
             // no boleto o leitor próprio (videoDecoder) faz o trabalho pesado; o padrão roda devagar
-            fps: wide ? 3 : 15,
+            // no iPhone o jsQR faz o trabalho principal; o leitor padrão roda mais devagar para não travar
+            fps: wide ? 3 : IS_IOS ? 6 : 15,
             qrbox: (w: number, h: number) => {
               if (wide) return { width: Math.floor(w * 0.95), height: Math.max(60, Math.floor(h * 0.3)) };
               const side = Math.floor(Math.min(w, h) * 0.75);
@@ -104,6 +156,14 @@ export function QrScannerDialog({
                 facingMode: "environment",
                 width: { ideal: 3840 },
                 height: { ideal: 2160 },
+                advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+              },
+            } : IS_IOS ? {
+              // QR da etiqueta: resolução boa e foco contínuo (o padrão no iPhone é baixo e desfocado de perto)
+              videoConstraints: {
+                facingMode: "environment",
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
                 advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
               },
             } : {}),
@@ -126,7 +186,7 @@ export function QrScannerDialog({
             }
             frameTimer = window.setTimeout(tick, 120);
           };
-          frameTimer = window.setTimeout(tick, 500);
+          frameTimer = window.setTimeout(tick, 400);
         }
       } catch (err: any) {
         if (cancelled) return;
@@ -160,7 +220,9 @@ export function QrScannerDialog({
     try {
       const code = await photoDecoder(file);
       if (code && (!accept || accept(code))) deliver(code);
-      else setPhotoError("Não consegui ler o código na foto. Tire de novo bem de perto, com o código de barras reto e ocupando a foto de lado a lado, com boa luz e sem reflexo.");
+      else setPhotoError(photoDecoderProp
+        ? "Não consegui ler o código na foto. Tire de novo bem de perto, com o código de barras reto e ocupando a foto de lado a lado, com boa luz e sem reflexo."
+        : "Não consegui ler o QR code na foto. Tire de novo mais de perto, com o QR inteiro na foto, boa luz e sem reflexo.");
     } catch {
       setPhotoError("Não foi possível abrir a foto.");
     } finally {
