@@ -1268,6 +1268,173 @@ function ItemChangeReport() {
   );
 }
 
+// ── Relatório: Transferências entre lojas ───────────────────────────────────
+
+type TransferRow = {
+  created_at: string;
+  product_name: string;
+  store_name: string;
+  manufacturer: string;
+  quantity: number;
+  user_name: string;
+  note: string | null;
+};
+
+function TransferReport() {
+  const today = localDateStr();
+  const { user } = useAuth();
+  // Funcionário só vê as transferências que envolvem a própria loja
+  const lockedStoreName = user && !seesAllStores(user.role) ? user.storeName ?? "" : null;
+  const [mode, setMode] = useState<"day" | "range">("day");
+  const [dateFrom, setDateFrom] = useState(today);
+  const [dateTo, setDateTo] = useState(today);
+  const [direction, setDirection] = useState("all");
+  const [rows, setRows] = useState<TransferRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [fetched, setFetched] = useState(false);
+  const [queryError, setQueryError] = useState<string | null>(null);
+
+  const endDate = mode === "day" ? dateFrom : dateTo;
+  const periodLabel = mode === "day" || dateFrom === endDate
+    ? new Date(dateFrom + "T00:00:00").toLocaleDateString("pt-BR")
+    : `${new Date(dateFrom + "T00:00:00").toLocaleDateString("pt-BR")} a ${new Date(endDate + "T00:00:00").toLocaleDateString("pt-BR")}`;
+
+  async function fetchReport() {
+    if (!supabase) return;
+    if (endDate < dateFrom) { setQueryError("A data final é anterior à data inicial."); return; }
+    setLoading(true);
+    setQueryError(null);
+    const start = new Date(dateFrom + "T00:00:00");
+    const end = new Date(endDate + "T23:59:59.999");
+    let q = supabase
+      .from("stock_movements")
+      .select("created_at, product_name, store_name, manufacturer, quantity, user_name, note")
+      .eq("type", "Transferência")
+      .gte("created_at", start.toISOString())
+      .lte("created_at", end.toISOString())
+      .order("created_at", { ascending: false });
+    if (lockedStoreName) q = q.ilike("store_name", `%${lockedStoreName}%`);
+    const { data, error } = await q;
+    if (error) { console.error(error); setQueryError(`Erro ao consultar: ${error.message}`); }
+    setRows((data ?? []) as TransferRow[]);
+    setFetched(true);
+    setLoading(false);
+  }
+
+  const routes = [...new Set(rows.map((r) => r.store_name).filter(Boolean))].sort();
+  const filtered = direction === "all" ? rows : rows.filter((r) => r.store_name === direction);
+  const total = filtered.reduce((sum, r) => sum + (r.quantity ?? 0), 0);
+  // Lado e condição ficam na observação ("Transferência de X para Y | Lado: D | Condição: B")
+  const details = (note: string | null) => (note ?? "").split(" | ").slice(1).join(" · ");
+
+  function exportPdf() {
+    const doc = new jsPDF({ orientation: "landscape" });
+    doc.setFontSize(14);
+    doc.text("Transferências entre lojas", 14, 16);
+    doc.setFontSize(9);
+    doc.setTextColor(120);
+    doc.text(`Período: ${periodLabel}   •   ${direction === "all" ? "Todas as direções" : direction}   •   Gerado em: ${new Date().toLocaleString("pt-BR")}`, 14, 23);
+    doc.text(`Total transferido: ${total} un.   |   Registros: ${filtered.length}`, 14, 29);
+    doc.setTextColor(0);
+    autoTable(doc, {
+      startY: 34,
+      head: [["Data", "Hora", "De → Para", "Produto", "Fabricante", "Lado / condição", "Qtd", "Usuário"]],
+      body: filtered.map((r) => {
+        const d = new Date(r.created_at);
+        return [
+          d.toLocaleDateString("pt-BR"),
+          d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+          r.store_name, r.product_name, r.manufacturer || "—", details(r.note) || "—", String(r.quantity), r.user_name || "—",
+        ];
+      }),
+      styles: { fontSize: 8, cellPadding: 2 },
+      headStyles: { fillColor: [30, 64, 175], textColor: 255, fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+    });
+    doc.save("transferencias.pdf");
+  }
+
+  return (
+    <SectionCard
+      title="Transferências"
+      description="Transferências de mercadoria entre as lojas em uma data ou em um intervalo de datas."
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={mode} onChange={(e) => setMode(e.target.value as "day" | "range")} className="w-40">
+            <option value="day">Uma data</option>
+            <option value="range">Intervalo de datas</option>
+          </Select>
+          <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-38" />
+          {mode === "range" && (
+            <>
+              <span className="text-sm text-slate-400">até</span>
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-38" />
+            </>
+          )}
+          <Button size="sm" onClick={fetchReport} disabled={loading}>
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            Consultar
+          </Button>
+          {fetched && routes.length > 1 && (
+            <Select value={direction} onChange={(e) => setDirection(e.target.value)} className="w-48">
+              <option value="all">Todas as direções</option>
+              {routes.map((r) => <option key={r} value={r}>{r}</option>)}
+            </Select>
+          )}
+          {filtered.length > 0 && (
+            <Button size="sm" variant="outline" onClick={exportPdf}>
+              <FileDown className="size-3.5" /> PDF
+            </Button>
+          )}
+        </div>
+      }
+    >
+      {queryError && (
+        <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{queryError}</p>
+      )}
+      {!fetched ? (
+        <p className="py-8 text-center text-sm text-slate-400">Escolha a data ou o intervalo e clique em Consultar.</p>
+      ) : filtered.length === 0 ? (
+        <p className="py-8 text-center text-sm text-slate-400">Nenhuma transferência em {periodLabel}.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50">
+              <tr>
+                {["Data", "Hora", "De → Para", "Produto", "Fabricante", "Lado / condição", "Qtd", "Usuário"].map((h) => (
+                  <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.map((r, i) => {
+                const d = new Date(r.created_at);
+                return (
+                  <tr key={i} className="hover:bg-slate-50">
+                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{d.toLocaleDateString("pt-BR")}</td>
+                    <td className="px-3 py-2.5 text-slate-500 whitespace-nowrap">{d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">{r.store_name}</span>
+                    </td>
+                    <td className="px-3 py-2.5 font-medium text-slate-900">{r.product_name}</td>
+                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{r.manufacturer || "—"}</td>
+                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{details(r.note) || "—"}</td>
+                    <td className="px-3 py-2.5 font-semibold text-slate-900 whitespace-nowrap">{r.quantity}</td>
+                    <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{r.user_name || "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="border-t border-border px-3 py-2 text-xs text-slate-500">
+            {filtered.length} transferência{filtered.length !== 1 ? "s" : ""} • {total} un. transferida{total !== 1 ? "s" : ""}
+          </p>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
 // ── Página principal ─────────────────────────────────────────────────────────
 
 export function ReportsPage() {
@@ -1285,6 +1452,7 @@ export function ReportsPage() {
       {canSeeEstoque    && <StockAvailableReport />}
       {canSeeMinimo     && <BelowMinimumReport />}
       {canSeeMov        && <MovementByStoreReport />}
+      {canSeeMov        && <TransferReport />}
       {canSeeAcoes      && <UserActionReport />}
       {canSeeAlteracoes && <ItemChangeReport />}
       {/* Estoque atual por loja (todos os itens, inclusive zerados): exclusivo para administradores */}
