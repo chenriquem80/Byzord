@@ -147,7 +147,7 @@ export function AgendaPage() {
     setSaving(true);
     const payload = { event_date: eventDate, description: description.trim(), store_id: formStoreId };
     const { error: saveErr } = editingId
-      ? await supabase.from("agenda").update(payload).eq("id", editingId)
+      ? await supabase.from("agenda").update({ ...payload, updated_by: authUser?.name ?? "", updated_at: new Date().toISOString() }).eq("id", editingId)
       : await supabase.from("agenda").insert({ ...payload, user_name: authUser?.name ?? "" });
     setSaving(false);
 

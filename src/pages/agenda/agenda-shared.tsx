@@ -11,12 +11,14 @@ export type AgendaEntry = {
   description: string;
   user_name: string | null;
   created_at: string;
+  updated_by?: string | null;
+  updated_at?: string | null;
   store_id: string | null;
   stores: { name: string } | null;
 };
 
 // Supabase tipa a junção stores(name) como array, mas a relação é N:1 e retorna objeto
-export const AGENDA_COLUMNS = "id, event_date, description, user_name, created_at, store_id, stores (name)";
+export const AGENDA_COLUMNS = "id, event_date, description, user_name, created_at, updated_by, updated_at, store_id, stores (name)";
 
 export type AgendaStore = { id: string; name: string };
 
@@ -89,6 +91,11 @@ export function AgendaEntryItem({
       <p className="mt-2 text-xs text-slate-400">
         Registrado{entry.user_name ? ` por ${entry.user_name}` : ""} em {formatDateTime(entry.created_at)}
       </p>
+      {entry.updated_at && (
+        <p className="text-xs text-slate-400">
+          Alterado{entry.updated_by ? ` por ${entry.updated_by}` : ""} em {formatDateTime(entry.updated_at)}
+        </p>
+      )}
     </li>
   );
 }

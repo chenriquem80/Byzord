@@ -168,7 +168,7 @@ export function QuoteDocument() {
     ].filter(Boolean).join("\n");
     const description = `**** ORÇAMENTO ****\n${agendaBody}`;
     const { error } = editingEntryId
-      ? await supabase.from("agenda").update({ description }).eq("id", editingEntryId)
+      ? await supabase.from("agenda").update({ description, updated_by: user.name ?? "", updated_at: new Date().toISOString() }).eq("id", editingEntryId)
       : await supabase.from("agenda").insert({
           event_date: todayIso(),
           description,
