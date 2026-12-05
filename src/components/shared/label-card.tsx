@@ -145,6 +145,8 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
   const locationLine = storeLocs
     ? STORES.map((st) => `${st.code}: ${up(storeLocs[st.code]) || "-"}`).join("   ")
     : (label.location ? up(label.location) : "");
+  // Linha codificada: só o custo, sem o mês/ano da compra ("306 - 02/2026" → "306")
+  const costCode = up(label.purchaseSummary).replace(/\s*-\s*\d{1,2}\/\d{2,4}\s*$/, "").trim();
   const n1 = noiseDigits(codeValue, 7, 1);
   // Últimos 8 dígitos da linha codificada = data da impressão (DDMMAAAA)
   const now = new Date();
@@ -187,7 +189,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
       ${supplierLine ? `<p class="sub">${supplierLine}</p>` : ""}
       ${locationLine ? `<p class="loc">${locationLine.replace(/   /g, "&nbsp;&nbsp;&nbsp;")}</p>` : ""}
     </div>
-    ${label.purchaseSummary ? `<div class="coded-row">${n1}\\00\\${up(label.purchaseSummary)}\\00\\${n2}</div>` : ""}
+    ${label.purchaseSummary ? `<div class="coded-row">${n1}\\00\\${costCode}\\00\\${n2}</div>` : ""}
     ${codeValue && bcSvg ? `<div class="bc-box">${bcSvg}</div>` : ""}
   </div>
   <div class="right">
@@ -261,7 +263,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
           </div>
           {label.purchaseSummary && (
             <div className="shrink-0 font-mono text-[8px] font-bold text-slate-900 text-center">
-              {n1}\00\{up(label.purchaseSummary)}\00\{n2}
+              {n1}\00\{costCode}\00\{n2}
             </div>
           )}
           {codeValue && (
