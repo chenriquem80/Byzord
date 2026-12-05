@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { dedupeManufacturers } from "@/lib/manufacturers";
 import { Search } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,7 +68,7 @@ export function LabelsPage() {
           photos: [],
           status: p.status ?? "ativo",
           notes: p.notes ?? "",
-          manufacturers,
+          manufacturers: dedupeManufacturers(manufacturers),
           compatibilities: rawCompat
             .filter((c: any) => c.product_id === p.id)
             .map((c: any) => ({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { dedupeManufacturers } from "@/lib/manufacturers";
 import { useNavigate } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Car, Check, Images, MapPin, Pencil, RefreshCw, Trash2, X } from "lucide-react";
@@ -378,7 +379,7 @@ export function StockPage() {
         notes: p.notes ?? "",
         isTypeB: p.is_type_b ?? false,
         isTypeR: p.is_type_r ?? false,
-        manufacturers,
+        manufacturers: dedupeManufacturers(manufacturers),
         compatibilities: rawCompat
           .filter((c: any) => c.product_id === p.id)
           .map((c: any) => ({

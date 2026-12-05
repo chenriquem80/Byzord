@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { dedupeManufacturers } from "@/lib/manufacturers";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "@/hooks/use-permissions";
 import { canWriteStore } from "@/lib/permissions";
@@ -152,7 +153,7 @@ export function EntryPage() {
             photos: [],
             status: p.status ?? "ativo",
             notes: p.notes ?? "",
-            manufacturers,
+            manufacturers: dedupeManufacturers(manufacturers),
             compatibilities: rawCompat
               .filter((c: any) => c.product_id === p.id)
               .map((c: any) => ({

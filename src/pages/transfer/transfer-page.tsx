@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { dedupeManufacturers } from "@/lib/manufacturers";
 import { ArrowLeftRight, QrCode, Search } from "lucide-react";
 import { parseLabelQr } from "@/components/shared/label-card";
 import { QrScannerDialog } from "@/components/shared/qr-scanner-dialog";
@@ -111,7 +112,7 @@ export function TransferPage() {
           photos: [],
           status: p.status ?? "ativo",
           notes: p.notes ?? "",
-          manufacturers,
+          manufacturers: dedupeManufacturers(manufacturers),
           compatibilities: rawCompat
             .filter((c: any) => c.product_id === p.id)
             .map((c: any) => ({

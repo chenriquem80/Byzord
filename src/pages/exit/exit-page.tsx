@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { dedupeManufacturers } from "@/lib/manufacturers";
 import { usePermissions } from "@/hooks/use-permissions";
 import { canWriteStore } from "@/lib/permissions";
 import { useForm } from "react-hook-form";
@@ -149,7 +150,7 @@ export function ExitPage() {
             photos: [],
             status: p.status ?? "ativo",
             notes: p.notes ?? "",
-            manufacturers,
+            manufacturers: dedupeManufacturers(manufacturers),
             compatibilities: rawCompat
               .filter((c: any) => c.product_id === p.id)
               .map((c: any) => ({
