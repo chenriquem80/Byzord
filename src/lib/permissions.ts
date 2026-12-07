@@ -88,10 +88,6 @@ export const SIDEBAR_PAGE_GROUPS: { title: string; pages: { page: AppPage; label
     { page: "/app/atendimento-consulta", label: "Consulta" },
     { page: "/app/orcamento", label: "Orçamento" },
   ] },
-  { title: "Financeiro", pages: [
-    { page: "/app/financeiro/funcionarios", label: "Funcionários" },
-    { page: "/app/financeiro/boletos",      label: "Boletos" },
-  ] },
   { title: "Estoque", pages: [
     { page: "/app/estoque", label: "Consulta" },
     { page: "/app/entrada", label: "Entrada" },
