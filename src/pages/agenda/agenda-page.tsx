@@ -212,7 +212,15 @@ export function AgendaPage() {
           <FormField label="Descrição">
             <Textarea
               value={description}
-              onChange={(e) => setDescription(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                // Converte para maiúsculas sem jogar o cursor para o fim (deixa editar o meio do texto)
+                const el = e.target;
+                const { selectionStart, selectionEnd } = el;
+                setDescription(el.value.toUpperCase());
+                requestAnimationFrame(() => {
+                  try { el.setSelectionRange(selectionStart, selectionEnd); } catch { /* campo fora da tela */ }
+                });
+              }}
               placeholder="Descreva o compromisso ou anotação..."
               className="min-h-48 uppercase"
             />
