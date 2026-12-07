@@ -14,8 +14,8 @@ const permissions = [
     icon: LockKeyhole,
   },
   {
-    title: "Estoquista / Financeiro",
-    description: "Lançamentos de entrada, ajustes, auditoria e relatórios financeiros.",
+    title: "Estoquista",
+    description: "Lançamentos de entrada, ajustes, auditoria e relatórios de estoque.",
     icon: Wallet,
   },
 ];
