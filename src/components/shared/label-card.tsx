@@ -62,7 +62,7 @@ export const PRINT_CSS = `
   html, body { width: 10cm; height: 5cm; overflow: hidden; background: #fff; font-family: Arial, sans-serif; color: #0f172a; }
   body { padding: 0.2cm 0.25cm; display: flex; flex-direction: row-reverse; gap: 0.2cm; }
   .left { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.07cm; overflow: hidden; min-width: 0; }
-  .right { width: 2.7cm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .right { width: 3.1cm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex-shrink: 0; }
   .code-row { display: flex; align-items: baseline; gap: 4px; flex-shrink: 0; }
   .code-label { font-size: 7pt; color: #64748b; white-space: nowrap; }
   .code-value { font-size: 10pt; font-weight: 700; word-break: break-all; line-height: 1.2; }
@@ -70,14 +70,16 @@ export const PRINT_CSS = `
   .info { font-size: 10pt; line-height: 1.4; flex: 1; overflow: hidden; text-align: center; }
   .info p { margin: 0; }
   .info .name { font-size: 13pt; font-weight: 700; line-height: 1.15; }
-  .info .bold { font-weight: 700; }
+  .info .bold { font-weight: 700; font-size: 8.5pt; }
   .info .sub { font-size: 8pt; color: #475569; }
   .info .loc { font-size: 8pt; font-weight: 700; color: #0f172a; }
   .coded-row { font-size: 10pt; font-family: monospace; font-weight: 700; color: #0f172a; flex-shrink: 0; text-align: center; }
   .variant-row { display: flex; gap: 0.12cm; justify-content: center; }
   .variant-tag { font-size: 11pt; font-weight: 700; line-height: 1; border: 1px solid #0f172a; border-radius: 3px; padding: 0.05cm 0.12cm; }
   .qr-box { display: flex; border: 1px solid #94a3b8; border-radius: 3px; padding: 0.07cm; }
-  .qr-box svg { width: 2.4cm !important; height: 2.4cm !important; }
+  .qr-box svg { width: 3cm !important; height: 3cm !important; }
+  /* com as letras de lado/condição entre o logo e o QR, o QR diminui para caber na altura */
+  .right.tags .qr-box svg { width: 2.55cm !important; height: 2.55cm !important; }
   .bc-box { flex-shrink: 0; align-self: stretch; }
   .bc-box svg { width: 100% !important; height: 1.3cm !important; }
 `;
@@ -192,7 +194,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
     ${label.purchaseSummary ? `<div class="coded-row">${n1}\\00\\${costCode}\\00\\${n2}</div>` : ""}
     ${codeValue && bcSvg ? `<div class="bc-box">${bcSvg}</div>` : ""}
   </div>
-  <div class="right">
+  <div class="right${variantTags.length > 0 ? " tags" : ""}">
     <div class="logo-wrap"><img src="${LOGO_URL}" alt="Byzord Auto Vitrais" /></div>
     ${variantHtml}
     ${qrSvg ? `<div class="qr-box">${qrSvg}</div>` : ""}
@@ -273,7 +275,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
           )}
         </div>
         {/* Coluna logo + QR (lado esquerdo) */}
-        <div className="flex w-[90px] shrink-0 flex-col items-center justify-between">
+        <div className="flex w-[112px] shrink-0 flex-col items-center justify-between">
           <img src={LOGO_URL} alt="Byzord Auto Vitrais" className="h-[30px] w-auto object-contain" />
           {variantTags.length > 0 && (
             <div className="flex justify-center gap-1">
@@ -283,7 +285,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
             </div>
           )}
           <div ref={qrWrapRef} className="rounded border border-slate-300 p-0.5">
-            <QRCodeSVG value={buildLabelQrValue(label)} size={70} level="M" includeMargin={false} />
+            <QRCodeSVG value={buildLabelQrValue(label)} size={100} level="M" includeMargin={false} />
           </div>
         </div>
       </div>
