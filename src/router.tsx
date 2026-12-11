@@ -18,6 +18,8 @@ const QuotePrintPage = lazy(() => import("@/pages/quotes/quote-document").then((
 const QuotesPage = lazy(() => import("@/pages/quotes/quotes-page").then((module) => ({ default: module.QuotesPage })));
 const LabelsPage = lazy(() => import("@/pages/labels/labels-page").then((module) => ({ default: module.LabelsPage })));
 const ReplenishmentPage = lazy(() => import("@/pages/replenishment/replenishment-page").then((module) => ({ default: module.ReplenishmentPage })));
+const ReindexPage = lazy(() => import("@/pages/maintenance/maintenance-page").then((module) => ({ default: module.ReindexPage })));
+const DuplicatesPage = lazy(() => import("@/pages/maintenance/maintenance-page").then((module) => ({ default: module.DuplicatesPage })));
 const ProductsPage = lazy(() => import("@/pages/products/products-page").then((module) => ({ default: module.ProductsPage })));
 const VehiclesPage = lazy(() => import("@/pages/vehicles/vehicles-page").then((module) => ({ default: module.VehiclesPage })));
 const SuppliersPage = lazy(() => import("@/pages/suppliers/suppliers-page").then((module) => ({ default: module.SuppliersPage })));
@@ -165,6 +167,8 @@ export const router = createBrowserRouter([
       { path: "relatorios",  element: withSuspense(<AuthGuard page="/app/relatorios"><ReportsPage /></AuthGuard>) },
       { path: "configuracoes",element: withSuspense(<AuthGuard page="/app/configuracoes"><SettingsPage /></AuthGuard>) },
       { path: "usuarios",    element: withSuspense(<AuthGuard page="/app/usuarios"><UserManagementPage /></AuthGuard>) },
+      { path: "manutencao/indexar",      element: withSuspense(<AuthGuard page="/app/manutencao"><ReindexPage /></AuthGuard>) },
+      { path: "manutencao/duplicidades", element: withSuspense(<AuthGuard page="/app/manutencao"><DuplicatesPage /></AuthGuard>) },
       { path: "transferencia",element: withSuspense(<AuthGuard page="/app/transferencia"><TransferPage /></AuthGuard>) },
       { path: "encomenda",        element: withSuspense(<AuthGuard page="/app/encomenda"><PartOrdersPage /></AuthGuard>) },
       { path: "recibo-franquia",  element: withSuspense(<AuthGuard page="/app/recibo-franquia"><FranchiseReceiptPage /></AuthGuard>) },

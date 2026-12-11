@@ -34,7 +34,8 @@ export type AppPage =
   | "/app/recibo-franquia"
   | "/app/financeiro/funcionarios"
   | "/app/financeiro/boletos"
-  | "/app/usuarios";
+  | "/app/usuarios"
+  | "/app/manutencao";
 
 export const PAGE_LABELS: Record<AppPage, string> = {
   "/app":                       "Dashboard",
@@ -69,6 +70,7 @@ export const PAGE_LABELS: Record<AppPage, string> = {
   "/app/financeiro/funcionarios": "Financeiro — Funcionários",
   "/app/financeiro/boletos":    "Financeiro — Boletos",
   "/app/usuarios":              "Usuários",
+  "/app/manutencao":            "Manutenção",
 };
 
 export const ALL_PAGES = Object.keys(PAGE_LABELS) as AppPage[];
@@ -147,6 +149,7 @@ const DEFAULT_PERMISSIONS: Record<UserRole, RolePermissionMap> = {
     "/app/financeiro/funcionarios": "write",
     "/app/financeiro/boletos":    "write",
     "/app/usuarios":              "write",
+    "/app/manutencao":            "write",
   },
   // Acesso total, exceto cadastro de usuários
   GERENTE: {
@@ -182,6 +185,7 @@ const DEFAULT_PERMISSIONS: Record<UserRole, RolePermissionMap> = {
     "/app/financeiro/funcionarios": "none",
     "/app/financeiro/boletos":    "none",
     "/app/usuarios":              "none",
+    "/app/manutencao":            "none",
   },
   // Atendimento (write) + Orçamento (somente leitura) + Clientes (leitura)
   ATENDENTE: {
@@ -217,6 +221,7 @@ const DEFAULT_PERMISSIONS: Record<UserRole, RolePermissionMap> = {
     "/app/financeiro/funcionarios": "none",
     "/app/financeiro/boletos":    "none",
     "/app/usuarios":              "none",
+    "/app/manutencao":            "none",
   },
   // Área de estoque completa (write), sem acesso a atendimento/orçamento
   ESTOQUISTA: {
@@ -252,6 +257,7 @@ const DEFAULT_PERMISSIONS: Record<UserRole, RolePermissionMap> = {
     "/app/financeiro/funcionarios": "none",
     "/app/financeiro/boletos":    "none",
     "/app/usuarios":              "none",
+    "/app/manutencao":            "none",
   },
 };
 

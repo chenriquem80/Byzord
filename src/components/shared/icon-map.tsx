@@ -27,6 +27,8 @@ import {
   Users,
   UserCog,
   Wrench,
+  Database,
+  CopyCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,6 +61,8 @@ const icons: Record<string, LucideIcon> = {
   Receipt,
   Wallet,
   Wrench,
+  Database,
+  CopyCheck,
 };
 
 export function getIcon(name: string) {

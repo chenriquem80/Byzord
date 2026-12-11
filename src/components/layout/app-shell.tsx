@@ -55,6 +55,16 @@ const menuItems: MenuItem[] = [
   },
   { title: "Relatórios", route: "/app/relatorios", icon: "BarChart3" },
   { title: "Usuários", route: "/app/usuarios", icon: "UserCog" },
+  {
+    // Exclusivo do administrador
+    title: "Manutenção",
+    route: "/app/manutencao",
+    icon: "Wrench",
+    children: [
+      { title: "Indexar banco de dados", route: "/app/manutencao/indexar", icon: "Database", page: "/app/manutencao" },
+      { title: "Duplicidades", route: "/app/manutencao/duplicidades", icon: "CopyCheck", page: "/app/manutencao" },
+    ],
+  },
   { title: "Sair", route: "/login", icon: "LogOut" },
 ];
 
@@ -62,6 +72,7 @@ const menuItems: MenuItem[] = [
 const groupChildRoutes: Record<string, string[]> = {
   "/app/agenda": ["/app/agenda", "/app/imprimir-orcamento", "/app/encomenda", "/app/recibo-franquia", "/app/agenda-consulta"],
   "/app/atendimento": ["/app/atendimento", "/app/atendimento-consulta", "/app/orcamento", "/app/pedido"],
+  "/app/manutencao": ["/app/manutencao/indexar", "/app/manutencao/duplicidades"],
   "/app/estoque": ["/app/estoque", "/app/entrada", "/app/saida", "/app/transferencia", "/app/produtos", "/app/etiquetagem", "/app/reposicao"],
 };
 
