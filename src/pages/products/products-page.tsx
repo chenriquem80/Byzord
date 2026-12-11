@@ -1163,9 +1163,8 @@ export function ProductsPage() {
           )}
 
           {/* Linha de códigos */}
-          <FormField label="Código de barras">
-            <Input {...form.register("barcode")} readOnly className="bg-slate-50 text-slate-500" />
-          </FormField>
+          {/* Código de barras é gerado automaticamente: fica oculto, mas continua sendo gravado */}
+          <input type="hidden" {...form.register("barcode")} />
           <FormField label="Marca" error={form.formState.errors.brand?.message}>
             {(() => {
               const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleUpperCase("pt-BR").trim();
