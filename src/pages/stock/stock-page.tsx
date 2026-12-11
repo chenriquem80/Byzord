@@ -140,7 +140,9 @@ function CompatPopup({ compatibilities, allCompats, readOnly, onChanged }: {
                 onContextMenu={(e) => {
                   if (readOnly) return;
                   e.preventDefault();
-                  setMenu({ item: c, x: e.clientX, y: e.clientY });
+                  // A janela é centralizada com transform: o menu fica posicionado em relação a ela
+                  const box = (e.currentTarget.closest("[role=dialog]") as HTMLElement | null)?.getBoundingClientRect();
+                  setMenu({ item: c, x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) });
                 }}
                 className={`rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700 ${readOnly ? "" : "cursor-context-menu hover:bg-slate-100"}`}
               >
@@ -153,7 +155,7 @@ function CompatPopup({ compatibilities, allCompats, readOnly, onChanged }: {
           </ul>
           {menu && (
             <div
-              className="fixed z-[9999] min-w-[150px] overflow-hidden rounded-xl border border-border bg-white shadow-lg"
+              className="absolute z-[60] min-w-[150px] overflow-hidden rounded-xl border border-border bg-white shadow-lg"
               style={{ top: menu.y, left: menu.x }}
               onClick={(e) => e.stopPropagation()}
             >
