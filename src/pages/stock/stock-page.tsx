@@ -14,16 +14,86 @@ import { normText } from "@/lib/product-match";
 import { formatCurrency, formatMonthYear } from "@/lib/format";
 import { products as mockProducts, stores as mockStores } from "@/data/mock-data";
 import { supabase, selectAll } from "@/lib/database";
-import { dedupeCompatibilities } from "@/lib/compatibility";
+import { compatKey, dedupeCompatibilities } from "@/lib/compatibility";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAuth } from "@/contexts/auth-context";
 import { canWriteStore } from "@/lib/permissions";
 import type { Product } from "@/types/domain";
 
 
-function CompatPopup({ compatibilities }: { compatibilities: Product["compatibilities"] }) {
+type Compat = Product["compatibilities"][number];
+
+function CompatPopup({ compatibilities, allCompats, readOnly, onChanged }: {
+  compatibilities: Product["compatibilities"];
+  /** Todas as linhas de compatibilidade dos produtos com esse nome (inclui as repetidas) */
+  allCompats: Product["compatibilities"];
+  readOnly: boolean;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<{ item: Compat; x: number; y: number } | null>(null);
+  const [editing, setEditing] = useState<{ item: Compat; automaker: string; model: string; startYear: string; endYear: string; version: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   if (compatibilities.length === 0) return <span className="text-xs text-slate-400">—</span>;
+
+  // Linhas iguais (mesmo veículo) em outros cadastros do mesmo nome: altera/exclui todas juntas
+  const sameRows = (item: Compat) => allCompats.filter((c) => compatKey(c) === compatKey(item));
+
+  async function handleDelete(item: Compat) {
+    setMenu(null);
+    if (!supabase) return;
+    if (!window.confirm(`Excluir ${item.automaker} ${item.model} dos veículos compatíveis?`)) return;
+    setBusy(true); setError(null);
+    const ids = sameRows(item).map((c) => c.id);
+    const { error: err } = await supabase.from("product_vehicle_compatibility").delete().in("id", ids.length ? ids : [item.id]);
+    setBusy(false);
+    if (err) { setError(`Erro ao excluir: ${err.message}`); return; }
+    onChanged();
+  }
+
+  async function handleSave() {
+    if (!editing || !supabase) return;
+    const automaker = editing.automaker.trim().toLocaleUpperCase("pt-BR");
+    const model = editing.model.trim().toLocaleUpperCase("pt-BR");
+    if (!automaker || !model) { setError("Informe montadora e modelo."); return; }
+    setBusy(true); setError(null);
+    const ids = sameRows(editing.item).map((c) => c.id);
+    const rowIds = ids.length ? ids : [editing.item.id];
+    const vehicle = {
+      automaker, model,
+      start_year: Number(editing.startYear) || new Date().getFullYear(),
+      end_year: Number(editing.endYear) || new Date().getFullYear(),
+      version: editing.version.trim().toLocaleUpperCase("pt-BR"),
+    };
+    let e1: { message: string } | null = null;
+    let e2: { message: string } | null = null;
+    const { data: links, error: linkErr } = await supabase.from("product_vehicle_compatibility").select("vehicle_id").in("id", rowIds);
+    e1 = linkErr;
+    const vehicleIds = [...new Set((links ?? []).map((l: any) => l.vehicle_id).filter(Boolean))];
+    if (!e1 && vehicleIds.length > 0) {
+      // O veículo também é usado por outro produto? Então cria um veículo novo só para este
+      const { data: users } = await supabase.from("product_vehicle_compatibility").select("id").in("vehicle_id", vehicleIds);
+      const shared = (users ?? []).some((u: any) => !rowIds.includes(u.id));
+      if (shared) {
+        const { data: created, error: insErr } = await supabase.from("vehicles").insert(vehicle).select("id").single();
+        e2 = insErr;
+        if (!insErr && created) {
+          const { error: upErr } = await supabase.from("product_vehicle_compatibility").update({ vehicle_id: created.id }).in("id", rowIds);
+          e2 = upErr;
+        }
+      } else {
+        const { error: upErr } = await supabase.from("vehicles").update(vehicle).in("id", vehicleIds);
+        e2 = upErr;
+      }
+    }
+    setBusy(false);
+    if (e1 || e2) { setError(`Erro ao salvar: ${(e1 ?? e2)!.message}`); return; }
+    setEditing(null);
+    onChanged();
+  }
+
   return (
     <>
       <button
@@ -35,15 +105,45 @@ function CompatPopup({ compatibilities }: { compatibilities: Product["compatibil
         <Car className="size-3.5 shrink-0" />
         {compatibilities.length}
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm">
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setMenu(null); setEditing(null); setError(null); } }}>
+        <DialogContent className="max-w-sm" onClick={() => setMenu(null)}>
           <DialogHeader>
             <DialogTitle>Veículos compatíveis</DialogTitle>
-            <DialogDescription>{compatibilities.length} veículo{compatibilities.length !== 1 ? "s" : ""} cadastrado{compatibilities.length !== 1 ? "s" : ""}</DialogDescription>
+            <DialogDescription>
+              {compatibilities.length} veículo{compatibilities.length !== 1 ? "s" : ""} cadastrado{compatibilities.length !== 1 ? "s" : ""}
+              {!readOnly && " — clique com o botão direito para alterar ou excluir"}
+            </DialogDescription>
           </DialogHeader>
+          {error && <p className="rounded-lg bg-rose-50 px-2 py-1.5 text-xs text-rose-600">{error}</p>}
           <ul className="max-h-72 space-y-1 overflow-y-auto">
-            {compatibilities.map((c) => (
-              <li key={c.id} className="rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700">
+            {compatibilities.map((c) => editing?.item.id === c.id ? (
+              <li key={c.id} className="space-y-2 rounded-lg border border-primary/40 bg-white p-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <Input value={editing.automaker} onChange={(e) => setEditing({ ...editing, automaker: e.target.value })} placeholder="Montadora" className="h-9 text-xs" />
+                  <Input value={editing.model} onChange={(e) => setEditing({ ...editing, model: e.target.value })} placeholder="Modelo" className="h-9 text-xs" />
+                  <Input value={editing.startYear} onChange={(e) => setEditing({ ...editing, startYear: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Ano inicial" inputMode="numeric" className="h-9 text-xs" />
+                  <Input value={editing.endYear} onChange={(e) => setEditing({ ...editing, endYear: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Ano final" inputMode="numeric" className="h-9 text-xs" />
+                  <Input value={editing.version} onChange={(e) => setEditing({ ...editing, version: e.target.value })} placeholder="Versão (opcional)" className="col-span-2 h-9 text-xs" />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(null); setError(null); }} disabled={busy}>
+                    <X className="size-3.5" /> Cancelar
+                  </Button>
+                  <Button type="button" size="sm" onClick={handleSave} disabled={busy}>
+                    <Check className="size-3.5" /> {busy ? "Salvando..." : "Salvar"}
+                  </Button>
+                </div>
+              </li>
+            ) : (
+              <li
+                key={c.id}
+                onContextMenu={(e) => {
+                  if (readOnly) return;
+                  e.preventDefault();
+                  setMenu({ item: c, x: e.clientX, y: e.clientY });
+                }}
+                className={`rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-700 ${readOnly ? "" : "cursor-context-menu hover:bg-slate-100"}`}
+              >
                 <span className="font-medium">{c.automaker} {c.model}</span>
                 {c.generation ? ` · ${c.generation}` : ""}
                 {(c.startYear || c.endYear) ? ` · ${c.startYear}/${c.endYear}` : ""}
@@ -51,6 +151,29 @@ function CompatPopup({ compatibilities }: { compatibilities: Product["compatibil
               </li>
             ))}
           </ul>
+          {menu && (
+            <div
+              className="fixed z-[9999] min-w-[150px] overflow-hidden rounded-xl border border-border bg-white shadow-lg"
+              style={{ top: menu.y, left: menu.x }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="border-b border-border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {menu.item.automaker} {menu.item.model}
+              </div>
+              <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                onClick={() => {
+                  const it = menu.item;
+                  setMenu(null); setError(null);
+                  setEditing({ item: it, automaker: it.automaker, model: it.model, startYear: it.startYear ? String(it.startYear) : "", endYear: it.endYear ? String(it.endYear) : "", version: it.version ?? "" });
+                }}>
+                <Pencil className="size-3.5" /> Alterar
+              </button>
+              <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                onClick={() => handleDelete(menu.item)}>
+                <Trash2 className="size-3.5" /> Excluir
+              </button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>
@@ -685,7 +808,14 @@ export function StockPage() {
         id: "compat",
         header: "Compat.",
         size: 55,
-        cell: ({ row }) => <CompatPopup compatibilities={productNameCompats.get(row.original.product.name) ?? row.original.product.compatibilities} />,
+        cell: ({ row }) => (
+          <CompatPopup
+            compatibilities={productNameCompats.get(row.original.product.name) ?? row.original.product.compatibilities}
+            allCompats={products.filter((p) => p.name === row.original.product.name).flatMap((p) => p.compatibilities)}
+            readOnly={readOnly}
+            onChanged={fetchData}
+          />
+        ),
       },
       {
         id: "actions",
