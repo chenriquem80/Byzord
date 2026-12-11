@@ -121,6 +121,13 @@ function monthToDate(value: string | undefined): string | null {
   return value ? `${value.slice(0, 7)}-01` : null;
 }
 
+/** Marca padronizada: maiúsculas, sem espaços sobrando e com a grafia certa (ex: VOLKSWAGEM → VOLKSWAGEN) */
+const BRAND_FIX: Record<string, string> = { VOLKSWAGEM: "VOLKSWAGEN", VW: "VOLKSWAGEN", CHERRY: "CHERY" };
+function fixBrand(value?: string | null): string {
+  const b = (value ?? "").trim().replace(/s+/g, " ").toLocaleUpperCase("pt-BR");
+  return BRAND_FIX[b] ?? b;
+}
+
 const DRAFT_PREFIX = "draft-";
 
 /** Item já cadastrado: um fabricante de um produto, com os lados que tem em estoque */
@@ -216,7 +223,7 @@ export function ProductsPage() {
         }));
       }
       if (pData) {
-        setBrandsList([...new Set(pData.map((r: any) => (r.brand ?? "").trim().toLocaleUpperCase("pt-BR")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")) as string[]);
+        setBrandsList([...new Set(pData.map((r: any) => fixBrand(r.brand)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")) as string[]);
         const dbTypes = pData.map((r: any) => r.glass_type).filter(Boolean).map((v: string) => v.toUpperCase());
         const dbFeatures = pData.map((r: any) => r.feature).filter(Boolean).map((v: string) => v.toUpperCase());
         setGlassTypes([...new Set([...DEFAULT_GLASS_TYPES, ...dbTypes])]);
@@ -738,7 +745,7 @@ export function ProductsPage() {
               glass_type: values.glassType,
               feature: values.feature,
               lado: productLado,
-              brand: values.brand,
+              brand: fixBrand(values.brand),
               description: values.description ?? "",
               status: values.status,
               notes: values.notes ?? "",
@@ -850,7 +857,7 @@ export function ProductsPage() {
               glass_type: values.glassType,
               feature: values.feature,
               lado: ladoValue,
-              brand: values.brand,
+              brand: fixBrand(values.brand),
               description: values.description ?? "",
               status: values.status,
               notes: values.notes ?? "",
@@ -977,7 +984,7 @@ export function ProductsPage() {
               glassType: values.glassType as Product["glassType"],
               feature: values.feature as Product["feature"],
               lado: [values.ladoA && "A", values.ladoD && "D", values.ladoE && "E"].filter(Boolean).join("/") || null,
-              brand: values.brand,
+              brand: fixBrand(values.brand),
               description: values.description,
               status: values.status,
               notes: values.notes ?? "",
@@ -993,7 +1000,7 @@ export function ProductsPage() {
             glassType: values.glassType as Product["glassType"],
             feature: values.feature as Product["feature"],
             lado: [values.ladoA && "A", values.ladoD && "D", values.ladoE && "E"].filter(Boolean).join("/") || null,
-            brand: values.brand,
+            brand: fixBrand(values.brand),
             description: values.description,
             photos: [],
             status: values.status,
