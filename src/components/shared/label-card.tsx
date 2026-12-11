@@ -81,7 +81,7 @@ export const PRINT_CSS = `
   /* com as letras de lado/condição entre o logo e o QR, o QR diminui para caber na altura */
   .right.tags .qr-box svg { width: 2.55cm !important; height: 2.55cm !important; }
   .bc-box { flex-shrink: 0; align-self: stretch; }
-  .bc-box svg { width: 100% !important; height: 1.3cm !important; }
+  .bc-box svg { width: 100% !important; height: 1.6cm !important; }
 `;
 
 export type LabelData = {
@@ -181,10 +181,6 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
 </head>
 <body>
   <div class="left">
-    <div class="code-row">
-      <span class="code-label">CODIGO:</span>
-      <span class="code-value">${up(codeValue)}</span>
-    </div>
     <div class="info">
       <p class="name">${up(label.vehicleLabel)}${yearRange}</p>
       ${featureLine ? `<p class="bold">${featureLine}</p>` : ""}
@@ -244,10 +240,6 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
       >
         {/* Coluna de texto (lado direito, via flex-row-reverse) */}
         <div className="flex min-w-0 flex-1 flex-col items-center gap-1 overflow-hidden">
-          <div className="flex items-baseline gap-1 shrink-0">
-            <span className="shrink-0 text-[8px] text-slate-500">CODIGO:</span>
-            <span className="break-all text-[11px] font-bold leading-tight">{up(codeValue)}</span>
-          </div>
           <div className="flex-1 overflow-hidden text-center text-[10px] leading-snug text-slate-800 space-y-px w-full">
             <p className="text-[13px] font-bold leading-tight">{up(label.vehicleLabel)}{label.yearRange ? ` ${up(label.yearRange)}` : ""}</p>
             {(label.feature || label.glassType) && (
@@ -270,7 +262,7 @@ export function LabelCard({ label, wrapperClassName, onPrint }: {
           )}
           {codeValue && (
             <div ref={bcWrapRef} className="shrink-0 w-full">
-              <Barcode value={codeValue} format="CODE128" width={1.1} height={32} fontSize={6} margin={1} />
+              <Barcode value={codeValue} format="CODE128" width={1.1} height={32} fontSize={13} fontOptions="bold" textMargin={1} margin={1} />
             </div>
           )}
         </div>
