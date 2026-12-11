@@ -504,17 +504,24 @@ export function ExitPage() {
             </button>
           </div>
         )}
-        <div className="grid gap-4 md:grid-cols-[1fr_auto]">
-          <Input
-            value={codeQuery}
-            onChange={(e) => setCodeQuery(e.target.value)}
-            placeholder="Digite o nome do produto (ex: Parabrisa Gol)"
-          />
-          <Select value={glassTypeFilter} onChange={(e) => setGlassTypeFilter(e.target.value)} placeholder="Todos os itens">
-            {[...new Set(allProducts.map((p) => p.glassType).filter(Boolean))].map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </Select>
+        {/* Igual à entrada: primeiro o tipo do item, depois o nome */}
+        <div className="grid items-end gap-4 md:grid-cols-[16rem_1fr]">
+          <FormField label="1. Tipo do item">
+            <Select value={glassTypeFilter} onChange={(e) => setGlassTypeFilter(e.target.value)} placeholder="Selecione o tipo do item">
+              {[...new Set(allProducts.map((p) => p.glassType).filter(Boolean))].map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="2. Produto">
+            <Input
+              value={codeQuery}
+              onChange={(e) => setCodeQuery(e.target.value)}
+              disabled={!glassTypeFilter}
+              placeholder={glassTypeFilter ? "Digite o nome do produto (ex: Parabrisa Gol)" : "Selecione primeiro o tipo do item"}
+              className="disabled:cursor-not-allowed disabled:bg-slate-50"
+            />
+          </FormField>
         </div>
         {(codeQuery.trim() || glassTypeFilter) && (
           <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
