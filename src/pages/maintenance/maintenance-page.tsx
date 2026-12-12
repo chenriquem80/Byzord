@@ -103,7 +103,8 @@ const TABLE_LABELS: Record<string, string> = {
 
 type DupProduct = { id: string; name: string; glassType: string; feature: string; lado: string; manufacturers: string[]; stock: number };
 type DupManufacturer = { productId: string; productName: string; manufacturer: string; rows: { id: string; stock: number; hasInventory: boolean }[] };
-type DupInventory = { productId: string; productName: string; manufacturer: string; store: string; lado: string; condition: string; count: number };
+type DupInventory = { productId: string; productName: string; manufacturer: string; store: string; lado: string; condition: string; count: number;
+  rows: { id: string; stock: number; min: number; location: string; updatedAt: string }[] };
 type DupCompat = { productId: string; productName: string; vehicle: string; ids: string[] };
 
 type Report = {
@@ -126,7 +127,7 @@ export function DuplicatesPage() {
     const [pRes, mRes, iRes, cRes, sRes] = await Promise.all([
       selectAll("products", "id, name, glass_type, feature, lado"),
       selectAll("product_manufacturers", "id, product_id, manufacturer"),
-      selectAll("product_store_inventory", "id, manufacturer_id, store_id, stock, lado, special_condition"),
+      selectAll("product_store_inventory", "id, manufacturer_id, store_id, stock, min_quantity, location, updated_at, lado, special_condition"),
       selectAll("product_vehicle_compatibility", "id, product_id, vehicles(automaker, model, start_year, end_year, version)"),
       supabase.from("stores").select("id, name"),
     ]);
@@ -173,9 +174,10 @@ export function DuplicatesPage() {
       const m = mfById.get(i.manufacturer_id);
       const g = invGroups.get(key) ?? {
         productId: m?.product_id ?? "", productName: productById.get(m?.product_id)?.name ?? "?", manufacturer: m?.manufacturer ?? "?",
-        store: storeName.get(i.store_id) ?? i.store_id ?? "?", lado: i.lado ?? "", condition: i.special_condition ?? "", count: 0,
+        store: storeName.get(i.store_id) ?? i.store_id ?? "?", lado: i.lado ?? "", condition: i.special_condition ?? "", count: 0, rows: [],
       };
       g.count++;
+      g.rows.push({ id: i.id, stock: i.stock ?? 0, min: i.min_quantity ?? 0, location: i.location ?? "", updatedAt: i.updated_at ?? "" });
       invGroups.set(key, g);
     }
 
@@ -250,6 +252,31 @@ export function DuplicatesPage() {
     }
     setMerging(false);
     if (done > 0) setMessage(`${done} cadastro(s) unificado(s).`);
+    check();
+  }
+
+  // Junta as linhas repetidas de estoque em uma só: soma o saldo, fica o maior mínimo e a localização preenchida
+  async function mergeInventoryRows() {
+    if (!supabase || !report || report.inventories.length === 0) return;
+    const extra = report.inventories.reduce((s, g) => s + g.rows.length - 1, 0);
+    if (!window.confirm(`Juntar as linhas repetidas de estoque? ${extra} linha(s) serão somadas na linha principal e removidas.`)) return;
+    setMerging(true); setError(null); setMessage(null);
+    let removed = 0;
+    for (const g of report.inventories) {
+      const rows = [...g.rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      const keep = rows[0];
+      const stock = rows.reduce((s, r) => s + r.stock, 0);
+      const min = Math.max(...rows.map((r) => r.min));
+      const location = rows.find((r) => r.location.trim())?.location ?? keep.location;
+      const { error: e1 } = await supabase.from("product_store_inventory").update({ stock, min_quantity: min, location }).eq("id", keep.id);
+      if (e1) { setError(`Erro ao juntar ${g.productName}: ${e1.message}`); break; }
+      const others = rows.slice(1).map((r) => r.id);
+      const { error: e2 } = await supabase.from("product_store_inventory").delete().in("id", others);
+      if (e2) { setError(`Erro ao juntar ${g.productName}: ${e2.message}`); break; }
+      removed += others.length;
+    }
+    setMerging(false);
+    if (removed > 0) setMessage(`Estoque duplicado corrigido: ${removed} linha(s) juntada(s).`);
     check();
   }
 
@@ -356,13 +383,21 @@ export function DuplicatesPage() {
         )}
 
         {report && report.inventories.length > 0 && (
-          <SectionCard title="Estoque duplicado" description="O mesmo item (fabricante, loja, lado e condição) tem mais de uma linha de estoque. Confira o saldo no cadastro.">
+          <SectionCard
+            title="Estoque duplicado"
+            description="O mesmo item (fabricante, loja, lado e condição) tem mais de uma linha de estoque. Juntar soma o saldo em uma linha só."
+            action={
+              <Button size="sm" onClick={mergeInventoryRows} disabled={merging}>
+                <Combine className="size-3.5" /> {merging ? "Juntando..." : "Juntar linhas"}
+              </Button>
+            }
+          >
             <ul className="space-y-2">
               {report.inventories.map((g, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-x-3 rounded-xl border border-border p-3 text-sm">
                   <span className="font-semibold text-slate-900">{g.productName}</span>
                   <span className="text-slate-600">{[g.manufacturer, g.store, g.lado && `lado ${g.lado}`, g.condition && `cond. ${g.condition}`].filter(Boolean).join(" · ")}</span>
-                  <span className="text-slate-500">{g.count} linhas</span>
+                  <span className="text-slate-500">{g.count} linhas ({g.rows.map((r) => `${r.stock} un.`).join(" + ")})</span>
                   {g.productId && openLink(g.productId)}
                 </li>
               ))}
