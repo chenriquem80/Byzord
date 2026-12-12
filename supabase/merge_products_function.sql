@@ -1,0 +1,2 @@
+-- Já aplicado no banco (migrations maintenance_reindex e merge_products_and_barcode_aliases).
+-- Mantido aqui só como referência: tabela product_barcode_aliases e função merge_products(p_keep, p_merge[]).

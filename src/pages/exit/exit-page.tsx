@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { findAlias, useBarcodeAliases } from "@/lib/barcode-aliases";
 import { dedupeManufacturers } from "@/lib/manufacturers";
 import { usePermissions } from "@/hooks/use-permissions";
 import { canWriteStore } from "@/lib/permissions";
@@ -208,6 +209,8 @@ export function ExitPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Códigos antigos de cadastros unificados
+  const barcodeAliases = useBarcodeAliases();
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [scannedCode, setScannedCode] = useState<string | null>(null);
   const [scannedCodeType, setScannedCodeType] = useState<"qr" | "barcode" | null>(null);
@@ -360,7 +363,10 @@ export function ExitPage() {
     const parsed = parseLabelQr(clean);
     const code = parsed ? parsed.productCode.replace(/[^\x20-\x7E]/g, "").trim() : clean;
     const norm = (v?: string | null) => (v ?? "").trim().toLocaleUpperCase("pt-BR");
+    // Etiqueta de um cadastro que foi unificado: o código antigo leva ao cadastro que ficou
+    const alias = findAlias(barcodeAliases, code);
     const candidates = allProducts.filter((p) => {
+      if (alias && alias.productId === p.id) return true;
       const bc = (p.barcode ?? "").replace(/[^\x20-\x7E]/g, "").trim();
       if (bc && (bc === code || code.endsWith(bc) || bc.endsWith(code))) return true;
       // Produto sem código de barras: a etiqueta usa o nome como código
@@ -379,7 +385,7 @@ export function ExitPage() {
       const byName = parsed?.manufacturer
         ? found.manufacturers.find((m) => norm(m.manufacturer) === norm(parsed.manufacturer))
         : undefined;
-      const mf = byName ?? found.manufacturers.find(hasStockInStore) ?? found.manufacturers[0];
+      const mf = byName ?? found.manufacturers.find((m) => m.id === alias?.manufacturerId) ?? found.manufacturers.find(hasStockInStore) ?? found.manufacturers[0];
 
       form.setValue("productId", found.id);
       form.setValue("manufacturer", mf.manufacturer);

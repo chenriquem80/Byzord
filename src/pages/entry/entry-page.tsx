@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { findAlias, useBarcodeAliases } from "@/lib/barcode-aliases";
 import { dedupeManufacturers } from "@/lib/manufacturers";
 import { useNavigate } from "react-router-dom";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -77,6 +78,8 @@ export function EntryPage() {
   const [showPrintDialog, setShowPrintDialog] = useState(false);
   const entryListRef = useRef<HTMLDivElement>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Códigos antigos de cadastros unificados
+  const barcodeAliases = useBarcodeAliases();
   const [scanMessage, setScanMessage] = useState<{ type: "ok" | "warn" | "error"; text: string } | null>(null);
 
   useEffect(() => {
@@ -318,7 +321,10 @@ export function EntryPage() {
     const parsed = parseLabelQr(clean);
     const code = parsed ? parsed.productCode.replace(/[^ -~]/g, "").trim() : clean;
     const norm = (v?: string | null) => (v ?? "").trim().toLocaleUpperCase("pt-BR");
+    // Etiqueta de um cadastro que foi unificado: o código antigo leva ao cadastro que ficou
+    const alias = findAlias(barcodeAliases, code);
     const candidates = products.filter((p) => {
+      if (alias && alias.productId === p.id) return true;
       const bc = (p.barcode ?? "").replace(/[^ -~]/g, "").trim();
       if (bc && (bc === code || code.endsWith(bc) || bc.endsWith(code))) return true;
       // Produto sem código de barras: a etiqueta usa o nome como código
@@ -342,7 +348,7 @@ export function EntryPage() {
     const byName = parsed?.manufacturer
       ? found.manufacturers.find((m) => norm(m.manufacturer) === norm(parsed.manufacturer))
       : undefined;
-    const mf = byName ?? found.manufacturers[0];
+    const mf = byName ?? found.manufacturers.find((m) => m.id === alias?.manufacturerId) ?? found.manufacturers[0];
 
     if (parsed) {
       // Etiqueta nova: lado e condição vêm do QR

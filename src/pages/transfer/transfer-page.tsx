@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { findAlias, useBarcodeAliases } from "@/lib/barcode-aliases";
 import { dedupeManufacturers } from "@/lib/manufacturers";
 import { ArrowLeftRight, QrCode, Search } from "lucide-react";
 import { parseLabelQr } from "@/components/shared/label-card";
@@ -37,6 +38,8 @@ export function TransferPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Códigos antigos de cadastros unificados
+  const barcodeAliases = useBarcodeAliases();
   const [scanError, setScanError] = useState<string | null>(null);
 
   const [allProducts, setAllProducts] = useState<Product[]>(mockProducts);
@@ -214,7 +217,10 @@ export function TransferPage() {
     const parsed = parseLabelQr(clean);
     const code = parsed ? parsed.productCode.replace(/[^ -~]/g, "").trim() : clean;
     const norm = (v?: string | null) => (v ?? "").trim().toLocaleUpperCase("pt-BR");
+    // Etiqueta de um cadastro que foi unificado: o código antigo leva ao cadastro que ficou
+    const alias = findAlias(barcodeAliases, code);
     const candidates = allProducts.filter((p) => {
+      if (alias && alias.productId === p.id) return true;
       const bc = (p.barcode ?? "").replace(/[^ -~]/g, "").trim();
       if (bc && (bc === code || code.endsWith(bc) || bc.endsWith(code))) return true;
       return !bc && norm(p.name) === norm(code);
@@ -229,6 +235,7 @@ export function TransferPage() {
       return;
     }
     const mf = (parsed?.manufacturer ? found.manufacturers.find((m) => norm(m.manufacturer) === norm(parsed.manufacturer)) : undefined)
+      ?? found.manufacturers.find((m) => m.id === alias?.manufacturerId)
       ?? found.manufacturers[0];
     if (!mf) {
       setScanError(`${found.name} não tem fabricante cadastrado.`);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Database, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Combine, Database, RefreshCw, Search, Trash2 } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
@@ -118,6 +118,7 @@ export function DuplicatesPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [merging, setMerging] = useState(false);
 
   async function check() {
     if (!supabase) return;
@@ -229,6 +230,29 @@ export function DuplicatesPage() {
     check();
   }
 
+  // Cadastro que fica na unificação: o de maior estoque (empate: o primeiro)
+  const keeperOf = (group: DupProduct[]) => group.reduce((best, p) => (p.stock > best.stock ? p : best), group[0]);
+
+  // Junta os cadastros de cada grupo em um só. Cada fabricante continua com o próprio estoque,
+  // e o código das etiquetas antigas continua lendo (vira apelido do cadastro que ficou).
+  async function mergeGroups(groups: DupProduct[][]) {
+    if (!supabase || groups.length === 0) return;
+    const n = groups.reduce((s, g) => s + g.length - 1, 0);
+    const what = groups.length === 1 ? `os ${groups[0].length} cadastros de ${groups[0][0].name}` : `${groups.length} grupos (${n} cadastros a juntar)`;
+    if (!window.confirm(`Unificar ${what}?\n\nCada fabricante continua com o próprio estoque. As etiquetas já impressas continuam funcionando no QR code.`)) return;
+    setMerging(true); setError(null); setMessage(null);
+    let done = 0;
+    for (const g of groups) {
+      const keep = keeperOf(g);
+      const { data, error: err } = await supabase.rpc("merge_products", { p_keep: keep.id, p_merge: g.filter((p) => p.id !== keep.id).map((p) => p.id) });
+      if (err) { setError(`Erro ao unificar ${g[0].name}: ${err.message}`); break; }
+      done += Number(data ?? 0);
+    }
+    setMerging(false);
+    if (done > 0) setMessage(`${done} cadastro(s) unificado(s).`);
+    check();
+  }
+
   const total = report ? report.products.length + report.manufacturers.length + report.inventories.length + report.compats.length : 0;
   const openLink = (id: string) => (
     <Link to={`/app/produtos?id=${id}`} target="_blank" className="text-xs font-semibold text-primary hover:underline">Abrir cadastro</Link>
@@ -271,17 +295,33 @@ export function DuplicatesPage() {
         </SectionCard>
 
         {report && report.products.length > 0 && (
-          <SectionCard title="Produtos iguais" description="Mesmo nome, tipo, característica e lado em cadastros separados. Confira e junte em um cadastro só.">
+          <SectionCard
+            title="Produtos iguais"
+            description="Mesmo nome, tipo, característica e lado em cadastros separados. Ao unificar, fica o cadastro com mais estoque e cada fabricante continua com o próprio estoque."
+            action={
+              <Button size="sm" onClick={() => mergeGroups(report.products)} disabled={merging}>
+                <Combine className="size-3.5" /> {merging ? "Unificando..." : "Unificar todos"}
+              </Button>
+            }
+          >
             <div className="space-y-3">
               {report.products.map((group) => (
                 <div key={group[0].id} className="rounded-xl border border-border p-3">
-                  <p className="font-semibold text-slate-900">
-                    {group[0].name} <span className="font-normal text-slate-500">· {[group[0].glassType, group[0].feature, group[0].lado && `lado ${group[0].lado}`].filter(Boolean).join(" · ")}</span>
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-900">
+                      {group[0].name} <span className="font-normal text-slate-500">· {[group[0].glassType, group[0].feature, group[0].lado && `lado ${group[0].lado}`].filter(Boolean).join(" · ")}</span>
+                    </p>
+                    <Button size="sm" variant="outline" onClick={() => mergeGroups([group])} disabled={merging}>
+                      <Combine className="size-3.5" /> Unificar
+                    </Button>
+                  </div>
                   <ul className="mt-2 space-y-1">
                     {group.map((p) => (
                       <li key={p.id} className="flex flex-wrap items-center gap-x-3 text-sm text-slate-700">
                         <span>Fabricante{p.manufacturers.length !== 1 ? "s" : ""}: {p.manufacturers.join(", ") || "—"} · {p.stock} un.</span>
+                        {p.id === keeperOf(group).id && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">fica este</span>
+                        )}
                         {openLink(p.id)}
                       </li>
                     ))}
