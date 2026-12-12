@@ -256,13 +256,14 @@ export function DuplicatesPage() {
   }
 
   // Junta as linhas repetidas de estoque em uma só: soma o saldo, fica o maior mínimo e a localização preenchida
-  async function mergeInventoryRows() {
-    if (!supabase || !report || report.inventories.length === 0) return;
-    const extra = report.inventories.reduce((s, g) => s + g.rows.length - 1, 0);
-    if (!window.confirm(`Juntar as linhas repetidas de estoque? ${extra} linha(s) serão somadas na linha principal e removidas.`)) return;
+  async function mergeInventoryRows(groups: DupInventory[]) {
+    if (!supabase || groups.length === 0) return;
+    const extra = groups.reduce((s, g) => s + g.rows.length - 1, 0);
+    const what = groups.length === 1 ? `as ${groups[0].rows.length} linhas de ${groups[0].productName} (${groups[0].manufacturer} · ${groups[0].store})` : `as linhas repetidas de estoque (${extra} linha(s) a juntar)`;
+    if (!window.confirm(`Juntar ${what}? O saldo é somado em uma linha só.`)) return;
     setMerging(true); setError(null); setMessage(null);
     let removed = 0;
-    for (const g of report.inventories) {
+    for (const g of groups) {
       const rows = [...g.rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       const keep = rows[0];
       const stock = rows.reduce((s, r) => s + r.stock, 0);
@@ -387,8 +388,8 @@ export function DuplicatesPage() {
             title="Estoque duplicado"
             description="O mesmo item (fabricante, loja, lado e condição) tem mais de uma linha de estoque. Juntar soma o saldo em uma linha só."
             action={
-              <Button size="sm" onClick={mergeInventoryRows} disabled={merging}>
-                <Combine className="size-3.5" /> {merging ? "Juntando..." : "Juntar linhas"}
+              <Button size="sm" onClick={() => mergeInventoryRows(report.inventories)} disabled={merging}>
+                <Combine className="size-3.5" /> {merging ? "Juntando..." : "Juntar todas"}
               </Button>
             }
           >
@@ -399,6 +400,9 @@ export function DuplicatesPage() {
                   <span className="text-slate-600">{[g.manufacturer, g.store, g.lado && `lado ${g.lado}`, g.condition && `cond. ${g.condition}`].filter(Boolean).join(" · ")}</span>
                   <span className="text-slate-500">{g.count} linhas ({g.rows.map((r) => `${r.stock} un.`).join(" + ")})</span>
                   {g.productId && openLink(g.productId)}
+                  <Button size="sm" variant="outline" className="ml-auto" onClick={() => mergeInventoryRows([g])} disabled={merging}>
+                    <Combine className="size-3.5" /> Juntar
+                  </Button>
                 </li>
               ))}
             </ul>
