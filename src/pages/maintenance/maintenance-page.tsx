@@ -172,7 +172,7 @@ export function DuplicatesPage() {
     for (const i of invs) {
       const key = [i.manufacturer_id, i.store_id, normText(i.lado), normText(i.special_condition)].join("|");
       const m = mfById.get(i.manufacturer_id);
-      const g = invGroups.get(key) ?? {
+      const g: DupInventory = invGroups.get(key) ?? {
         productId: m?.product_id ?? "", productName: productById.get(m?.product_id)?.name ?? "?", manufacturer: m?.manufacturer ?? "?",
         store: storeName.get(i.store_id) ?? i.store_id ?? "?", lado: i.lado ?? "", condition: i.special_condition ?? "", count: 0, rows: [],
       };
