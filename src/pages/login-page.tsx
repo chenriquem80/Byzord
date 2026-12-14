@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { consumeKickedNotice } from "@/contexts/auth-context";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,8 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Aviso quando este aparelho foi desconectado porque o usuário entrou em outro
+  const [kicked] = useState(() => consumeKickedNotice());
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -44,6 +47,9 @@ export function LoginPage() {
       });
 
       if (authError) throw authError;
+
+      // Um login por vez: encerra as sessões deste usuário nos outros aparelhos
+      await supabase.auth.signOut({ scope: "others" }).catch(() => {});
 
       navigate("/app");
     } catch (err: any) {
@@ -122,6 +128,12 @@ export function LoginPage() {
                 </div>
               </div>
             </div>
+
+            {kicked && !error && (
+              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                Você foi desconectado porque este usuário entrou no sistema em outro aparelho.
+              </p>
+            )}
 
             {error && (
               <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-600">

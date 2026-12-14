@@ -12,6 +12,17 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const KICKED_KEY = "byzord-kicked";
+
+/** Lê (e apaga) o aviso de que a sessão foi encerrada por login em outro aparelho */
+export function consumeKickedNotice(): boolean {
+  try {
+    const v = localStorage.getItem(KICKED_KEY) === "1";
+    localStorage.removeItem(KICKED_KEY);
+    return v;
+  } catch { return false; }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -48,6 +59,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       subscription?.unsubscribe();
     };
   }, []);
+  // Um login por vez: quando o usuário entra em outro aparelho, a sessão deste é encerrada no servidor.
+  // Confere de tempos em tempos (e ao voltar para a aba) se a sessão ainda vale; se não, sai.
+  useEffect(() => {
+    if (!supabase || !session) return;
+    let stopped = false;
+    async function checkSession() {
+      if (stopped || !supabase || document.visibilityState === "hidden") return;
+      const { error } = await supabase.auth.getUser();
+      // Só desconecta quando o servidor recusa a sessão (falta de internet não derruba ninguém)
+      if (error && (error.status === 401 || error.status === 403 || /session/i.test(error.message))) {
+        stopped = true;
+        try { localStorage.setItem(KICKED_KEY, "1"); } catch { /* sem armazenamento */ }
+        await supabase.auth.signOut({ scope: "local" });
+      }
+    }
+    const timer = window.setInterval(checkSession, 20000);
+    const onVisible = () => { if (document.visibilityState === "visible") checkSession(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [session?.access_token]);
+
   async function fetchProfile(userId: string) {
     if (!supabase) return;
 
