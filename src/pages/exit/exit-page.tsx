@@ -758,6 +758,7 @@ export function ExitPage() {
           {/* Linha 4: Observação */}
           <FormField label="Observação">
             <Textarea {...form.register("note")} />
+            <p className="mt-1 text-xs text-slate-400">Comece com "Ajuste" para acertar o saldo sem contar nos totais de saída.</p>
           </FormField>
 
           {/* Linha 5: Preço | Confirmar */}

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { normText } from "@/lib/product-match";
-import { CANCEL_TYPE, fetchCancelledExitIds, markCancelled, signedQuantity } from "@/lib/stock-cancel";
+import { CANCEL_TYPE, fetchCancelledExitIds, isCountedExit, markCancelled, movementLabel, signedQuantity } from "@/lib/stock-cancel";
 import { supabase } from "@/lib/database";
 import { useAuth } from "@/contexts/auth-context";
 import { canAccessPage } from "@/lib/permissions";
@@ -738,7 +738,7 @@ function MovementByStoreReport() {
         return [
           d.toLocaleDateString("pt-BR"),
           d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-          r.type, r.store_name, r.product_name, r.manufacturer,
+          movementLabel(r), r.store_name, r.product_name, r.manufacturer,
           r.glass_type || "—", r.feature || "—",
           signedQuantity(r),
           r.user_name || "—", r.note || "—",
@@ -758,7 +758,7 @@ function MovementByStoreReport() {
   }
 
   const totalEntradas = rows.filter((r) => r.type === "Entrada").reduce((s, r) => s + r.quantity, 0);
-  const totalSaidas = rows.filter((r) => r.type === "Saída").reduce((s, r) => s + r.quantity, 0);
+  const totalSaidas = rows.filter(isCountedExit).reduce((s, r) => s + r.quantity, 0);
 
   return (
     <SectionCard
@@ -828,7 +828,7 @@ function MovementByStoreReport() {
                       <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${isEntry ? "bg-violet-100 text-violet-700" : "bg-amber-100 text-amber-700"}`}>
-                          {r.type}
+                          {movementLabel(r)}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{r.store_name}</td>
@@ -943,7 +943,7 @@ function UserActionReport() {
       14, 23
     );
     const totalEnt = rows.filter((r) => r.type === "Entrada").reduce((s, r) => s + r.quantity, 0);
-    const totalSai = rows.filter((r) => r.type === "Saída").reduce((s, r) => s + r.quantity, 0);
+    const totalSai = rows.filter(isCountedExit).reduce((s, r) => s + r.quantity, 0);
     doc.text(`Total entradas: ${totalEnt} un.   |   Total saídas: ${totalSai} un.   |   Registros: ${rows.length}`, 14, 29);
     doc.setTextColor(0);
     autoTable(doc, {
@@ -955,7 +955,7 @@ function UserActionReport() {
           r.user_name || "—",
           d.toLocaleDateString("pt-BR"),
           d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-          r.type, r.store_name, r.product_name, r.manufacturer,
+          movementLabel(r), r.store_name, r.product_name, r.manufacturer,
           signedQuantity(r),
           r.note || "—",
         ];
@@ -1024,7 +1024,7 @@ function UserActionReport() {
         <div className="space-y-4">
           {Object.entries(byUser).map(([userName, userRows]) => {
             const entradas = userRows.filter((r) => r.type === "Entrada").reduce((s, r) => s + r.quantity, 0);
-            const saidas = userRows.filter((r) => r.type === "Saída").reduce((s, r) => s + r.quantity, 0);
+            const saidas = userRows.filter(isCountedExit).reduce((s, r) => s + r.quantity, 0);
             return (
               <div key={userName}>
                 <div className="mb-2 flex items-center gap-3">
@@ -1057,7 +1057,7 @@ function UserActionReport() {
                                 r.type === "Cadastro" ? "bg-emerald-100 text-emerald-700" :
                                 "bg-blue-100 text-blue-700"
                               }`}>
-                                {r.type}
+                                {movementLabel(r)}
                               </span>
                             </td>
                             <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{r.store_name}</td>

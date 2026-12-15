@@ -7,7 +7,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { normText } from "@/lib/product-match";
-import { CANCEL_TYPE, CANCELLED_EXIT_TYPE, cancelIdOf, markCancelled } from "@/lib/stock-cancel";
+import { CANCEL_TYPE, CANCELLED_EXIT_TYPE, cancelIdOf, isAdjustmentExit, markCancelled } from "@/lib/stock-cancel";
 import { supabase } from "@/lib/database";
 import { useAuth } from "@/contexts/auth-context";
 import { canAccessPage, type AppPage } from "@/lib/permissions";
@@ -168,7 +168,8 @@ export function DashboardPage() {
   }, []);
 
   const isEntryType = (m: StockMovement) => m.type === "Entrada" || m.type === "entrada";
-  const isExitType = (m: StockMovement) => m.type === "Saída" || m.type === "saida" || m.type === "Saida";
+  // Baixa com observação "Ajuste" não conta como saída
+  const isExitType = (m: StockMovement) => (m.type === "Saída" || m.type === "saida" || m.type === "Saida") && !isAdjustmentExit(m);
   const plural = (n: number, word: string) => `${n} ${word}${n !== 1 ? "s" : ""}`;
   const entries = movements.filter(isEntryType);
   const exits   = movements.filter(isExitType);
@@ -324,6 +325,7 @@ export function DashboardPage() {
             {new Date(item.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </p>
           {isCancelled && <p className="mt-1 text-xs font-semibold text-rose-500">Cancelada</p>}
+          {isAdjustmentExit(item) && <p className="mt-1 text-xs font-semibold text-slate-500">Ajuste</p>}
           {canCancel && (
             <p className="mt-1 text-[10px] leading-tight text-rose-500 lg:hidden">toque p/<br />cancelar</p>
           )}

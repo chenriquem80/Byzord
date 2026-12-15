@@ -27,6 +27,25 @@ export function markCancelled<T extends { id: string; type: string }>(rows: T[],
   return rows.map((r) => (r.type === "Saída" && ids.has(r.id) ? { ...r, type: CANCELLED_EXIT_TYPE } : r));
 }
 
+/**
+ * Baixa de ajuste: a observação começa com "Ajuste" (ex.: "Ajuste", "AJUSTE ESTOQUE").
+ * A peça sai do saldo normalmente, mas não conta nos totais de saída.
+ * A observação pode vir depois de "Lado: X | Condição: Y | ".
+ */
+export function isAdjustmentExit(r: { type: string; note?: string | null }): boolean {
+  return r.type === "Saída" && (r.note ?? "").split(" | ").some((part) => /^\s*ajuste\b/i.test(part));
+}
+
+/** Saída que entra nos totais (fora as canceladas e os ajustes) */
+export function isCountedExit(r: { type: string; note?: string | null }): boolean {
+  return r.type === "Saída" && !isAdjustmentExit(r);
+}
+
+/** Nome do tipo para exibição; destaca a baixa de ajuste */
+export function movementLabel(r: { type: string; note?: string | null }): string {
+  return isAdjustmentExit(r) ? "Saída (ajuste)" : r.type;
+}
+
 /** Quantidade com sinal; cancelamentos não somam nem subtraem. */
 export function signedQuantity(r: { type: string; quantity: number }): string {
   if (r.type === CANCEL_TYPE || r.type === CANCELLED_EXIT_TYPE) return String(r.quantity);
