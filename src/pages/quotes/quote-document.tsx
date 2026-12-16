@@ -109,6 +109,16 @@ function PaperTextarea({ value, onChange, placeholder }: {
 // Ignora maiúsculas e espaços ao comparar dois orçamentos
 const normalizeQuote = (text: string) => text.replace(/\s+/g, " ").trim().toUpperCase();
 
+// Campo valor: só números, ponto e vírgula
+function filterValor(next: string, prev: string): string {
+  const clean = /^[\d.,]*$/;
+  if (clean.test(next)) return next;
+  // Tecla inválida: ignora e mantém o que já estava digitado
+  if (clean.test(prev) && next.length === prev.length + 1) return prev;
+  // Texto colado ou orçamento antigo com palavras: fica só o primeiro valor
+  return next.match(/\d[\d.,]*/)?.[0] ?? "";
+}
+
 export function QuoteDocument() {
   const { user } = useAuth();
   const location = useLocation();
@@ -385,7 +395,7 @@ export function QuoteDocument() {
           <Input value={item} onChange={(e) => setItem(e.target.value.toUpperCase())} placeholder="Ex: PARABRISA" className="uppercase" />
         </FormField>
         <FormField label="Valor (R$)">
-          <Input value={valor} onChange={(e) => setValor(e.target.value)} placeholder="460,00" />
+          <Input inputMode="decimal" value={valor} onChange={(e) => setValor(filterValor(e.target.value, valor))} placeholder="460,00" />
         </FormField>
       </div>
 
@@ -427,8 +437,9 @@ export function QuoteDocument() {
             <p className="mt-[18px] text-[20px] font-bold">
               <span>Valor: R$ </span>
               <input
+                inputMode="decimal"
                 value={valor}
-                onChange={(e) => setValor(e.target.value)}
+                onChange={(e) => setValor(filterValor(e.target.value, valor))}
                 placeholder="0,00"
                 className="w-[30%] border-b border-dashed border-transparent bg-transparent outline-none transition hover:border-slate-300 focus:border-primary/60"
                 style={{ fontFamily: "inherit", fontSize: "inherit", fontWeight: "inherit" }}
