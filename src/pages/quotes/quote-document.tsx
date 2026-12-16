@@ -106,6 +106,9 @@ function PaperTextarea({ value, onChange, placeholder }: {
   );
 }
 
+// Ignora maiúsculas e espaços ao comparar dois orçamentos
+const normalizeQuote = (text: string) => text.replace(/\s+/g, " ").trim().toUpperCase();
+
 export function QuoteDocument() {
   const { user } = useAuth();
   const location = useLocation();
@@ -125,6 +128,7 @@ export function QuoteDocument() {
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [agendaSaved, setAgendaSaved] = useState(false);
   const [agendaError, setAgendaError] = useState<string | null>(null);
+  const savingRef = useRef(false);
   const images = useLogoImages();
 
   useEffect(() => { setCity(defaultCity); }, [defaultCity]);
@@ -159,7 +163,27 @@ export function QuoteDocument() {
     ].filter(Boolean).join("\n");
   }
 
+  // Salvar, imprimir, PDF e enviar passam por aqui: o mesmo orçamento só entra uma vez na agenda do dia
+  async function quoteAlreadySaved(description: string): Promise<boolean> {
+    if (!supabase) return false;
+    let query = supabase
+      .from("agenda")
+      .select("description")
+      .eq("event_date", todayIso())
+      .like("description", "**** ORÇAMENTO ****%");
+    query = user?.storeId ? query.eq("store_id", user.storeId) : query.is("store_id", null);
+    const { data } = await query;
+    const key = normalizeQuote(description);
+    return (data ?? []).some((e) => normalizeQuote(e.description ?? "") === key);
+  }
+
   async function saveToAgenda() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try { await writeToAgenda(); } finally { savingRef.current = false; }
+  }
+
+  async function writeToAgenda() {
     if (!supabase || !user) return;
     setAgendaError(null);
     const agendaBody = [
@@ -167,6 +191,11 @@ export function QuoteDocument() {
       paymentCondition.trim() ? `Condição de pagamento: ${paymentCondition.trim().toUpperCase()}` : "",
     ].filter(Boolean).join("\n");
     const description = `**** ORÇAMENTO ****\n${agendaBody}`;
+    if (!editingEntryId && await quoteAlreadySaved(description)) {
+      setAgendaSaved(true);
+      setTimeout(() => setAgendaSaved(false), 5000);
+      return;
+    }
     const { error } = editingEntryId
       ? await supabase.from("agenda").update({ description, updated_by: user.name ?? "", updated_at: new Date().toISOString() }).eq("id", editingEntryId)
       : await supabase.from("agenda").insert({
