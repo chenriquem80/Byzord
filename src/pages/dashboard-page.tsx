@@ -7,7 +7,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { normText } from "@/lib/product-match";
-import { CANCEL_TYPE, CANCELLED_EXIT_TYPE, cancelIdOf, isAdjustmentExit, markCancelled } from "@/lib/stock-cancel";
+import { CANCEL_TYPE, CANCELLED_EXIT_TYPE, CANCELLED_TRANSFER_TYPE, cancelIdOf, isAdjustmentExit, markCancelled } from "@/lib/stock-cancel";
 import { supabase } from "@/lib/database";
 import { useAuth } from "@/contexts/auth-context";
 import { canAccessPage, type AppPage } from "@/lib/permissions";
@@ -178,7 +178,7 @@ export function DashboardPage() {
   const storeNames = dbStores.filter((store) => seeAllStores || store.id === user?.storeId).map((store) => store.name);
   const groupNameOf = (m: StockMovement) =>
     storeNames.includes(m.store_name) ? m.store_name
-      : m.type === "Transferência" ? "Transferências entre lojas"
+      : m.type === "Transferência" || m.type === CANCELLED_TRANSFER_TYPE ? "Transferências entre lojas"
       : m.store_name || "Cadastros e edições";
   const movementGroups = [...new Set([...storeNames, ...movements.map(groupNameOf)])].map((name) => ({
     name,
@@ -287,7 +287,7 @@ export function DashboardPage() {
 
   function renderMovement(item: StockMovement) {
     const isEntry = item.type === "Entrada";
-    const isCancelled = item.type === CANCELLED_EXIT_TYPE;
+    const isCancelled = item.type === CANCELLED_EXIT_TYPE || item.type === CANCELLED_TRANSFER_TYPE;
     const canCancel = isAdmin && item.type.toLowerCase().replace("í", "i") === "saida";
     return (
       <div
@@ -307,7 +307,7 @@ export function DashboardPage() {
           <div className="min-w-0">
             <p className={`break-words text-sm font-semibold text-slate-900 lg:truncate lg:text-base ${isCancelled ? "line-through" : ""}`}>{item.product_name}</p>
             <p className="mt-0.5 break-words text-xs text-slate-500 lg:text-sm">
-              {[item.type === "Transferência" ? item.store_name : "", item.manufacturer, item.user_name].filter(Boolean).join(" • ")}
+              {[item.type === "Transferência" || item.type === CANCELLED_TRANSFER_TYPE ? item.store_name : "", item.manufacturer, item.user_name].filter(Boolean).join(" • ")}
             </p>
             {(item.glass_type || item.feature) && (
               <p className="mt-0.5 text-xs text-slate-500">
@@ -551,7 +551,7 @@ export function DashboardPage() {
                 {cancelling ? "Cancelando..." : "Cancelar baixa e devolver ao estoque"}
               </button>
             ) : (
-              <p className="px-4 py-2.5 text-sm text-slate-400">{ctxMenu.movement.type === CANCELLED_EXIT_TYPE ? "Esta baixa já foi cancelada." : "Cancelamento disponível apenas para saídas."}</p>
+              <p className="px-4 py-2.5 text-sm text-slate-400">{ctxMenu.movement.type === CANCELLED_EXIT_TYPE ? "Esta baixa já foi cancelada." : ctxMenu.movement.type === CANCELLED_TRANSFER_TYPE ? "Esta transferência já foi cancelada." : ctxMenu.movement.type === "Transferência" ? "Cancele a transferência em Estoque > Transferir." : "Cancelamento disponível apenas para saídas."}</p>
             )}
             <button
               type="button"

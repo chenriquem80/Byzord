@@ -16,6 +16,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { canWriteStore } from "@/lib/permissions";
 import { ReadOnlyNotice } from "@/components/shared/read-only-notice";
 import type { Product } from "@/types/domain";
+import { TransferHistory } from "./transfer-history";
 
 type Manufacturer = Product["manufacturers"][0];
 
@@ -37,6 +38,7 @@ export function TransferPage() {
   const [saving, setSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [historyKey, setHistoryKey] = useState(0);
   const [scannerOpen, setScannerOpen] = useState(false);
   // Códigos antigos de cadastros unificados
   const barcodeAliases = useBarcodeAliases();
@@ -250,6 +252,13 @@ export function TransferPage() {
     }
   }
 
+  // Transferência cancelada na lista: atualiza os saldos mostrados acima
+  async function handleCancelled() {
+    setSuccessMessage(null);
+    const fresh = await fetchData();
+    setSelectedProduct((prev) => (prev ? fresh.find((p) => p.id === prev.id) ?? prev : prev));
+  }
+
   async function handleTransfer() {
     setSuccessMessage(null);
     setErrorMessage(null);
@@ -337,9 +346,13 @@ export function TransferPage() {
         manufacturer: selectedManufacturer?.manufacturer ?? "",
         user_name: authUser?.name ?? "",
         quantity: qty,
+        glass_type: selectedProduct.glassType || null,
+        feature: selectedProduct.feature || null,
+        manufacturer_id: mfId,
         note: `Transferência de ${fromStore?.name} para ${toStore?.name}${freshFrom.lado ? ` | Lado: ${freshFrom.lado}` : ""}${freshFrom.special_condition ? ` | Condição: ${freshFrom.special_condition}` : ""}`,
       });
       if (mvErr) console.error("Erro ao registrar movimentação de transferência:", mvErr.message);
+      setHistoryKey((k) => k + 1);
 
       setSuccessMessage(
         `${qty} un. de "${selectedProduct.name}" transferidas de ${fromStore?.name} para ${toStore?.name}.`,
@@ -560,6 +573,7 @@ export function TransferPage() {
           )}
         </div>
       </SectionCard>
+      <TransferHistory refreshKey={historyKey} onCancelled={handleCancelled} />
       <QrScannerDialog open={scannerOpen} onClose={() => setScannerOpen(false)} onScan={handleScan} />
     </div>
   );

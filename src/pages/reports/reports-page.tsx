@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { normText } from "@/lib/product-match";
-import { CANCEL_TYPE, fetchCancelledExitIds, isCountedExit, markCancelled, movementLabel, signedQuantity } from "@/lib/stock-cancel";
+import { CANCEL_TYPE, CANCELLED_TRANSFER_TYPE, fetchCancelledExitIds, isCountedExit, markCancelled, movementLabel, signedQuantity } from "@/lib/stock-cancel";
 import { supabase } from "@/lib/database";
 import { useAuth } from "@/contexts/auth-context";
 import { canAccessPage } from "@/lib/permissions";
@@ -1271,6 +1271,8 @@ function ItemChangeReport() {
 // ── Relatório: Transferências entre lojas ───────────────────────────────────
 
 type TransferRow = {
+  id: string;
+  type: string;
   created_at: string;
   product_name: string;
   store_name: string;
@@ -1308,15 +1310,17 @@ function TransferReport() {
     const end = new Date(endDate + "T23:59:59.999");
     let q = supabase
       .from("stock_movements")
-      .select("created_at, product_name, store_name, manufacturer, quantity, user_name, note")
+      .select("id, type, created_at, product_name, store_name, manufacturer, quantity, user_name, note")
       .eq("type", "Transferência")
       .gte("created_at", start.toISOString())
       .lte("created_at", end.toISOString())
       .order("created_at", { ascending: false });
     if (lockedStoreName) q = q.ilike("store_name", `%${lockedStoreName}%`);
-    const { data, error } = await q;
-    if (error) { console.error(error); setQueryError(`Erro ao consultar: ${error.message}`); }
-    setRows((data ?? []) as TransferRow[]);
+    const [{ data, error }, cancelled] = await Promise.all([q, fetchCancelledExitIds(start)]);
+    const errorMessage = error?.message ?? cancelled.error;
+    if (errorMessage) { console.error(errorMessage); setQueryError(`Erro ao consultar: ${errorMessage}`); }
+    // Transferência cancelada não entra no relatório nem no total
+    setRows(markCancelled((data ?? []) as TransferRow[], cancelled.ids).filter((r) => r.type !== CANCELLED_TRANSFER_TYPE));
     setFetched(true);
     setLoading(false);
   }
