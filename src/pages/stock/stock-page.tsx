@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { normText } from "@/lib/product-match";
+import { normText, searchTermMatches } from "@/lib/product-match";
 import { formatCurrency, formatMonthYear } from "@/lib/format";
 import { products as mockProducts, stores as mockStores } from "@/data/mock-data";
 import { supabase, selectAll } from "@/lib/database";
@@ -545,10 +545,7 @@ export function StockPage() {
           .map((item) => `${item.automaker} ${item.model} ${item.generation} ${item.version}`)
           .join(" ")}`.toLowerCase();
         const matchesQuery = query
-          ? query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => {
-              const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-              return new RegExp(`\\b${escaped}`).test(text);
-            })
+          ? query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => searchTermMatches(text, term, true))
           : true;
         const matchesGlassType = glassType && glassType !== ALL_GLASS_TYPES ? product.glassType === glassType : true;
         return matchesQuery && matchesGlassType;

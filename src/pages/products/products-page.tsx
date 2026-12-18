@@ -21,7 +21,7 @@ import { ContextMenuDropdown } from "@/components/shared/context-menu-dropdown";
 import { supabase, selectAll } from "@/lib/database";
 import { compatKey, dedupeCompatibilities } from "@/lib/compatibility";
 import { productSchema } from "@/lib/schemas";
-import { normText } from "@/lib/product-match";
+import { normText, searchTermMatches } from "@/lib/product-match";
 import type { Product, VehicleCompatibility } from "@/types/domain";
 
 type ProductFormValues = {
@@ -296,7 +296,7 @@ export function ProductsPage() {
     const names = new Map<string, string>();
     for (const it of existingItems) {
       const k = normText(it.name);
-      if (k !== exact && !names.has(k) && terms.every((t) => fold(it.name).includes(t))) names.set(k, it.name.trim());
+      if (k !== exact && !names.has(k) && terms.every((t) => searchTermMatches(fold(it.name), t))) names.set(k, it.name.trim());
     }
     return [...names.values()].sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30);
   }, [isEditing, watchName, existingItems]);

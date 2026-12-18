@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Camera, X } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { SectionCard } from "@/components/shared/section-card";
-import { isSameItem } from "@/lib/product-match";
+import { isSameItem, searchTermMatches } from "@/lib/product-match";
 import { parseLabelQr } from "@/components/shared/label-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -183,7 +183,7 @@ export function ExitPage() {
         if (terms.length === 0) return true;
         const compat = item.compatibilities.map((c) => `${c.automaker} ${c.model} ${c.generation} ${c.version}`).join(" ");
         const text = `${item.name} ${item.description} ${item.glassType} ${item.feature} ${item.brand} ${compat}`.toLowerCase();
-        return terms.every((term) => text.includes(term));
+        return terms.every((term) => searchTermMatches(text, term));
       })
       .flatMap((product) =>
         product.manufacturers.map((mf) => ({

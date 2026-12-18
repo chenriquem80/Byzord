@@ -17,6 +17,7 @@ import { canWriteStore } from "@/lib/permissions";
 import { ReadOnlyNotice } from "@/components/shared/read-only-notice";
 import type { Product } from "@/types/domain";
 import { TransferHistory } from "./transfer-history";
+import { searchTermMatches } from "@/lib/product-match";
 
 type Manufacturer = Product["manufacturers"][0];
 
@@ -167,7 +168,7 @@ export function TransferPage() {
     return pool.filter((p) => {
       const compat = p.compatibilities.map((c) => `${c.automaker} ${c.model} ${c.generation} ${c.version}`).join(" ");
       const text = `${p.name} ${p.description} ${p.glassType} ${p.feature} ${p.brand} ${compat}`.toLowerCase();
-      return terms.every((t) => text.includes(t));
+      return terms.every((t) => searchTermMatches(text, t));
     });
   }, [query, glassTypeFilter, allProducts]);
 

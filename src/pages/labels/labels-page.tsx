@@ -9,6 +9,7 @@ import { products as mockProducts } from "@/data/mock-data";
 import { formatMonthYear } from "@/lib/format";
 import { supabase, selectAll } from "@/lib/database";
 import type { Product } from "@/types/domain";
+import { searchTermMatches } from "@/lib/product-match";
 
 type Manufacturer = Product["manufacturers"][0];
 
@@ -96,7 +97,7 @@ export function LabelsPage() {
         .map((c) => `${c.automaker} ${c.model} ${c.generation} ${c.version}`)
         .join(" ");
       const text = `${p.name} ${p.glassType} ${p.feature} ${p.brand} ${p.barcode} ${compat}`.toLowerCase();
-      return terms.every((t) => text.includes(t));
+      return terms.every((t) => searchTermMatches(text, t));
     });
   }, [query, allProducts]);
 

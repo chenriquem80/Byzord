@@ -7,7 +7,7 @@ import { canWriteStore } from "@/lib/permissions";
 import { Camera, Check, Plus, QrCode, X } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { LabelCard, parseLabelQr, type LabelData } from "@/components/shared/label-card";
-import { isSameItem, normText } from "@/lib/product-match";
+import { isSameItem, normText, searchTermMatches } from "@/lib/product-match";
 import { QrScannerDialog } from "@/components/shared/qr-scanner-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -281,7 +281,7 @@ export function EntryPage() {
         if (terms.length === 0) return true;
         const compat = item.compatibilities.map((c) => `${c.automaker} ${c.model} ${c.generation} ${c.version}`).join(" ");
         const text = `${item.name} ${item.description} ${item.glassType} ${item.feature} ${item.brand} ${compat}`.toLowerCase();
-        return terms.every((term) => text.includes(term));
+        return terms.every((term) => searchTermMatches(text, term));
       })
       .flatMap((product) =>
         product.manufacturers.map((mf) => ({
