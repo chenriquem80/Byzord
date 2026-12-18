@@ -1,4 +1,4 @@
-import { AlertTriangle, PackageMinus, PackagePlus, RefreshCw, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, PackageMinus, PackagePlus, RefreshCw, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
@@ -185,6 +185,19 @@ export function DashboardPage() {
     isStore: storeNames.includes(name),
     items: movements.filter((m) => groupNameOf(m) === name),
   }));
+
+  // Painel de transferências no resumo: só quem vê as duas lojas
+  const summaryStores = dbStores.filter((store) => seeAllStores || store.id === user?.storeId);
+  const showTransferPanel = seeAllStores && summaryStores.length === 2;
+  const transfersBetween = (from: string, to: string) =>
+    movements.filter((m) => m.type === "Transferência" && m.store_name === `${from} → ${to}`);
+  const transferRoutes = showTransferPanel
+    ? [
+        { label: "ida", forward: true, list: transfersBetween(summaryStores[0].name, summaryStores[1].name) },
+        { label: "volta", forward: false, list: transfersBetween(summaryStores[1].name, summaryStores[0].name) },
+      ].map((route) => ({ ...route, units: route.list.reduce((sum, m) => sum + (m.quantity ?? 0), 0) }))
+    : [];
+  const cancelledTransfers = movements.filter((m) => m.type === CANCELLED_TRANSFER_TYPE).length;
 
   function handleContextMenu(e: React.MouseEvent, movement: StockMovement) {
     if (!isAdmin) return;
@@ -382,12 +395,12 @@ export function DashboardPage() {
             </Button>
           }
         >
-          <div className="grid gap-4 md:grid-cols-2">
-            {dbStores.filter((store) => seeAllStores || store.id === user?.storeId).map((store) => {
+          <div className={`grid gap-4 ${showTransferPanel ? "md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "md:grid-cols-2"}`}>
+            {summaryStores.map((store, index) => {
               const entryCount = entries.filter((m) => m.store_name === store.name).length;
               const exitCount  = exits.filter((m) => m.store_name === store.name).length;
               return (
-                <div key={store.id} className="rounded-2xl border border-border bg-white p-5">
+                <div key={store.id} className={`rounded-2xl border border-border bg-white p-5 ${showTransferPanel ? (index === 0 ? "md:order-1" : "md:order-3") : ""}`}>
                   <p className="text-lg font-semibold text-slate-900">{store.name}</p>
                   <p className="mt-1 text-sm text-slate-500">{(store as any).city ?? ""}</p>
                   <div className="mt-4 grid grid-cols-2 gap-3">
@@ -403,6 +416,33 @@ export function DashboardPage() {
                 </div>
               );
             })}
+            {/* Transferências do dia entre as duas lojas, no meio */}
+            {showTransferPanel && (
+              <Link to="/app/transferencia" className="flex flex-col rounded-2xl border border-sky-100 bg-sky-50/50 p-5 transition hover:border-sky-200 md:order-2">
+                <p className="text-lg font-semibold text-slate-900">Transferências</p>
+                <p className="mt-1 text-sm text-slate-500">Entre as lojas hoje</p>
+                <div className="mt-4 flex flex-1 flex-col justify-center gap-3">
+                  {transferRoutes.map((route) => (
+                    <div key={route.label} className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3">
+                      <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700">
+                        <span className="truncate">{summaryStores[0].name}</span>
+                        {route.forward
+                          ? <ArrowRight className="size-4 shrink-0 text-sky-600" />
+                          : <ArrowLeft className="size-4 shrink-0 text-sky-600" />}
+                        <span className="truncate">{summaryStores[1].name}</span>
+                      </span>
+                      <span className="whitespace-nowrap text-right">
+                        <span className="text-2xl font-bold text-sky-700">{route.units}</span>
+                        <span className="ml-1 text-xs text-sky-600">un.</span>
+                      </span>
+                    </div>
+                  ))}
+                  {cancelledTransfers > 0 && (
+                    <p className="text-xs text-slate-500">{plural(cancelledTransfers, "transferência")} cancelada{cancelledTransfers !== 1 ? "s" : ""}</p>
+                  )}
+                </div>
+              </Link>
+            )}
           </div>
         </SectionCard>
       </div>
