@@ -90,12 +90,16 @@ export function DashboardPage() {
       .select("id, type, product_name, store_name, manufacturer, user_name, quantity, note, glass_type, feature, created_at")
       .gte("created_at", cutoff.toISOString())
       .order("created_at", { ascending: false });
+    // Funcionário: movimentações da própria loja e transferências ("Taubaté → Pinda") que a envolvem
     if (!seeAllStores && user?.storeName) {
-      movQuery = movQuery.eq("store_name", user.storeName);
+      movQuery = movQuery.or(`store_name.eq."${user.storeName}",store_name.like."*→*"`);
     }
     const { data, error } = await movQuery;
     if (error) { console.error("stock_movements:", error.message); }
-    const todayOnly = (data ?? []).filter((m) => m.created_at && isTodayLocal(m.created_at));
+    const ownStore = !seeAllStores ? user?.storeName ?? "" : "";
+    const involvesOwnStore = (m: { store_name: string | null }) =>
+      !ownStore || (m.store_name ?? "").split("→").some((name) => name.trim() === ownStore);
+    const todayOnly = (data ?? []).filter((m) => m.created_at && isTodayLocal(m.created_at) && involvesOwnStore(m));
     // Saída cancelada continua na lista, marcada; o registro do cancelamento não vira outra linha
     const cancelledIds = new Set(todayOnly.filter((m) => m.type === CANCEL_TYPE).map((m) => cancelIdOf(m.id)));
     setMovements(markCancelled(todayOnly, cancelledIds).filter((m) => m.type !== CANCEL_TYPE));
@@ -186,15 +190,19 @@ export function DashboardPage() {
     items: movements.filter((m) => groupNameOf(m) === name),
   }));
 
-  // Painel de transferências no resumo: só quem vê as duas lojas
+  // Painel de transferências no resumo, entre as duas lojas (estoquista: a própria loja e a outra)
   const summaryStores = dbStores.filter((store) => seeAllStores || store.id === user?.storeId);
-  const showTransferPanel = seeAllStores && summaryStores.length === 2;
+  const ownStoreRow = dbStores.find((store) => store.id === user?.storeId);
+  const panelStores = seeAllStores
+    ? summaryStores
+    : ownStoreRow ? [ownStoreRow, ...dbStores.filter((store) => store.id !== ownStoreRow.id)] : [];
+  const showTransferPanel = (seeAllStores || isEstoquista) && panelStores.length === 2;
   const transfersBetween = (from: string, to: string) =>
     movements.filter((m) => m.type === "Transferência" && m.store_name === `${from} → ${to}`);
   const transferRoutes = showTransferPanel
     ? [
-        { label: "ida", forward: true, list: transfersBetween(summaryStores[0].name, summaryStores[1].name) },
-        { label: "volta", forward: false, list: transfersBetween(summaryStores[1].name, summaryStores[0].name) },
+        { label: "ida", forward: true, list: transfersBetween(panelStores[0].name, panelStores[1].name) },
+        { label: "volta", forward: false, list: transfersBetween(panelStores[1].name, panelStores[0].name) },
       ].map((route) => ({ ...route, units: route.list.reduce((sum, m) => sum + (m.quantity ?? 0), 0) }))
     : [];
   const cancelledTransfers = movements.filter((m) => m.type === CANCELLED_TRANSFER_TYPE).length;
@@ -395,7 +403,7 @@ export function DashboardPage() {
             </Button>
           }
         >
-          <div className={`grid gap-4 ${showTransferPanel ? "md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "md:grid-cols-2"}`}>
+          <div className={`grid gap-4 ${showTransferPanel && summaryStores.length === 2 ? "md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)]" : "md:grid-cols-2"}`}>
             {summaryStores.map((store, index) => {
               const entryCount = entries.filter((m) => m.store_name === store.name).length;
               const exitCount  = exits.filter((m) => m.store_name === store.name).length;
@@ -425,11 +433,11 @@ export function DashboardPage() {
                   {transferRoutes.map((route) => (
                     <div key={route.label} className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3">
                       <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700">
-                        <span className="truncate">{summaryStores[0].name}</span>
+                        <span className="truncate">{panelStores[0].name}</span>
                         {route.forward
                           ? <ArrowRight className="size-4 shrink-0 text-sky-600" />
                           : <ArrowLeft className="size-4 shrink-0 text-sky-600" />}
-                        <span className="truncate">{summaryStores[1].name}</span>
+                        <span className="truncate">{panelStores[1].name}</span>
                       </span>
                       <span className="whitespace-nowrap text-right">
                         <span className="text-2xl font-bold text-sky-700">{route.units}</span>
