@@ -391,6 +391,28 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* Transferências do dia entre as lojas — mobile */}
+      {showTransferPanel && (
+        <Link to="/app/transferencia" className="block rounded-2xl border border-sky-100 bg-sky-50/50 p-3 active:opacity-75 lg:hidden">
+          <p className="text-center text-sm font-semibold text-slate-900">Transferências hoje</p>
+          <div className="mt-2 grid grid-cols-2 gap-1.5 text-center">
+            {transferRoutes.map((route) => (
+              <div key={route.label} className="min-w-0 rounded-xl bg-white px-1 py-2">
+                <p className="text-xl font-bold leading-none text-sky-700">{route.units} <span className="text-xs font-medium">un.</span></p>
+                <p className="mt-1 flex items-center justify-center gap-1 text-[11px] text-sky-600">
+                  <span className="truncate">{(route.forward ? panelStores[0] : panelStores[1]).name}</span>
+                  <ArrowRight className="size-3 shrink-0" />
+                  <span className="truncate">{(route.forward ? panelStores[1] : panelStores[0]).name}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+          {cancelledTransfers > 0 && (
+            <p className="mt-1.5 text-center text-[11px] text-slate-500">{plural(cancelledTransfers, "transferência")} cancelada{cancelledTransfers !== 1 ? "s" : ""}</p>
+          )}
+        </Link>
+      )}
+
       {/* Resumo por loja — admin/gerente veem todas; estoquista vê só a sua */}
       <div className={`${seeAllStores || isEstoquista ? "hidden lg:block" : "hidden"}`}>
         <SectionCard
